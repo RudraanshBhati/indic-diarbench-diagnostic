@@ -38,6 +38,22 @@ Read this fully before writing any code.
 | `num_segments` | int32 | |
 | `duration_seconds` | double | |
 
+**Three nested units — say which one you mean, every time.** The dataset card and
+the paper both use "recording" loosely, and it has caused confusion twice already:
+
+| Unit | Key | Count | Min duration | What it is |
+|---|---|---|---|---|
+| recording | `recording_id` | 590 | — | one source session |
+| **clip** / sample | `sample_id` | 1,164 | **3.8 s** | one dataset row; median 200.6 s |
+| segment | — | 98,537 | **0.01 s** | one utterance in `annotated_transcript` |
+
+No clip is shorter than 3.8 s. **Segments** routinely are: 34.8% are under 1 s and
+16.2% under 0.5 s — backchannels ("हाँ", "हम्म", "जी"), which are real annotations,
+not artifacts. They are also exactly what the paper reports the multimodal LLMs
+missing ("small utterances like affirmations and interjections"). The dataset card's
+`num_speakers` — "number of distinct speakers in the recording" — is likewise
+per **clip**, not per recording.
+
 **Consequences you must respect:**
 - **No RTTM ships.** Build reference RTTM from `annotated_transcript` in `src/rttm.py`. Every DER number depends on this being right — hence the Stage 0 gate.
 - **Clips are not independent.** Group by `recording_id` for any split, aggregate, or CI. Clips from one recording share speakers and channel. `recording_id` is a required column everywhere.
@@ -84,6 +100,32 @@ Still open, and where our contribution must live:
 
 **Positioning is deferred until we have our own numbers.** Do not rewrite contribution claims on speculation; produce Stage 0–3 results first, then revisit.
 
+### The reference transcript we do not have — affects every WER-family number
+
+Their §3.2 says annotators produced **two** transcript formats (native-script, and
+a normalized form with English in Roman script) and that **both are accepted when
+computing WER**. Only one shipped. So their WER-family metrics are effectively
+`min(native, romanized)` and ours can only be `native`: **our cpWER/WER is scored
+against a strictly harder reference and is biased upward**, concentrated on
+code-mixed utterances. DER and components are unaffected (no text involved); WDER
+only weakly.
+
+Consequences: a cpWER above the published rows is *partly expected* and is not by
+itself a Stage 1 failure — diagnose with DER first, since DER is unbiased here.
+Say this explicitly in §9 and wherever cpWER meets their Table 3. Full argument
+in `docs/paper_reconciliation.md`.
+
+### Resolved: their "speakers per recording" means per *clip*
+
+Their §5 near-field speaker counts match our **per-clip** mean for all five
+published languages (Telugu 4.52 vs 4.5, Maithili 4.71 vs 4.7, Dogri 5.35 vs 5.3,
+Santali 4.24 vs 4.2, Urdu 3.77 vs 3.8) and match none of them per source
+recording. Their unit of analysis is the clip throughout, and they never account
+for clips sharing a recording — which is exactly what §4.6's random intercept for
+`recording_id` corrects. Telugu near-field is the sharp case: 46 clips, 22
+recordings, and `telugu_nf_001` alone supplies 17 clips and 8 distinct speakers
+that no single clip exposes.
+
 ### Resolved: the source paper's Telugu figure
 §5 calls Telugu the highest-overlap language at 24.7% while Table 2 gives it 20.4%. **Both are correct** — §5 silently reports near-field only. Stage 0 measures near-field Telugu at 24.59% overlap with 4.5 speakers/recording, matching their §5 figures; all-conditions is 20.29%, matching Table 2. Useful confirmation that their language-level analysis is near-field-only, which is why §6.7 here must be too.
 
@@ -103,7 +145,21 @@ Their `DatasetSummary.csv` (referenced in §5 for language-wise near-vs-far-fiel
 **Frozen primary baseline** — every headline number comes from this, unchanged after Stage 1:
 - Diarization: `pyannote/speaker-diarization-3.1` (gated — accept terms on HF, needs `HF_TOKEN`)
 - ASR: `ai4bharat/indic-conformer-600m-multilingual` — the only open model covering all 22 scheduled languages
-- Word timestamps via forced alignment
+- **Decoding: CTC, decided by measurement** (`scripts/compare_decoders.py`, 480 oracle
+  segments across 6 languages spanning all four families). RNN-T is *not* better here:
+  ΔWER +0.39pp with 95% CI [−1.49, +2.41] (cluster bootstrap by clip — includes zero),
+  ΔCER **+5.43pp worse**, and 2.27x slower. Its internal LM emits fluent-but-wrong word
+  forms, which WER hides and CER exposes (Bengali +13.5pp CER). Kashmiri and Santali do
+  favour RNN-T, which is why the earlier 12-segment Kashmiri test pointed the wrong way —
+  do not re-open this on single-language evidence.
+- **Word timestamps come from the CTC greedy path over the model's own emissions**
+  (`compute_timestamps="w"`), not an external aligner — no second model's errors enter
+  the timings. RNN-T offers no timestamps at all. Encoder frame duration is **80 ms**,
+  measured (`dur/0.08 + 1` frames exactly), because the repo ships no `FRAME_DURATION_MS`
+  and its `from_pretrained` ignores `config.json`.
+- The model is **given the language code**, never asked to infer it — oracle language
+  information. Defensible (their per-language evaluation implies the same) but state it
+  in §3.7; a real deployment on unlabelled Indic audio would not have it.
 
 **Robustness system** — retires §9 limitation 1 ("results may depend on the selected baseline"), never mixed into headline numbers:
 - WhisperX (`large-v3` + pyannote + wav2vec2 alignment), ~13 of 22 languages. Report its language coverage gap explicitly.
@@ -166,10 +222,29 @@ One row per **reference** segment: `sample_id`, `recording_id`, `system`, `seg_i
 ## Methodological decisions (underspecified in the docx — resolved here)
 
 1. **"ASR correct" in §4.4 is undefined.** Define `asr_correct = seg_wer <= τ` with **τ = 0.30 fixed before looking at results**, and report the E1–E4 distribution across τ ∈ {0.1, 0.2, 0.3, 0.5} as a sensitivity table. The taxonomy must not be an artifact of one arbitrary cut.
-2. **§6.3 collinearity.** Miss + FA + Confusion sum to DER by construction. Regress WDER/cpWER on **the three components only** — never components *and* DER in the same model. Report standardized coefficients so components are rankable.
-3. **§6.2 mechanical correlation.** DER and cpWER share speaker-assignment error by construction, so their correlation is inflated for uninteresting reasons. The honest headline is the **contrast**: DER→WER (should be weak; WER ignores speakers) vs DER→WDER (should be strong). Lead §6.2 with that contrast, not the raw scatter.
-4. **§4.6 must be mixed-effects.** Random intercept for `recording_id` nested in `language`. 1,164 clips from 590 recordings makes independence false. Fixed effects: DER components, overlap ratio, speaker count, condition. Test DER×Overlap and DER×Condition interactions.
-5. **RQ5 is underpowered per-language.** Kashmiri is 20 clips. Report per-language results with bootstrap CIs (resampled by `recording_id`), and make **language-family** the level at which claims are made. Full 22-language table goes to supplementary.
+2. **Reference segments are utterances, not turns — fix the taxonomy unit a priori.**
+   Measured over all 98,537 reference segments: median 1.76 s / 5 words, mean 4.10 s,
+   max 909 s. 35% are under 1 s but carry only 4.8% of speech; the 11.5% over 10 s
+   carry 49.8%. A single reference segment routinely spans many hypothesis turns.
+   Consequences, all decided before running Stage 2:
+   - **Report E1–E4 both ways, always**: by segment count *and* duration-weighted.
+     They will disagree, and picking whichever reads better after the fact is the
+     exact failure mode the "fix bins first" rule exists to prevent.
+   - **`hyp_speaker` for a reference segment = the speaker holding the largest
+     time overlap with it**, after the global permutation. Needed because
+     "the predicted speaker" is otherwise undefined for a 29 s segment.
+   - **Zero-word segments (7.7%, tag-only like `<noise>`) are excluded** from the
+     taxonomy and the count is reported. `seg_wer` is undefined for them.
+   - **τ is degenerate on short segments** — at a 5-word median, τ=0.30 allows ~1.5
+     errors, and any error on a 1-word segment forces "ASR incorrect". So report
+     E1–E4 stratified by segment length, and treat the ≥5-word stratum as primary.
+   - Median segment length varies 2.6x across languages (Gujarati 2.69 s vs
+     Manipuri 1.02 s). That is annotation style, not difficulty: never compare raw
+     per-language E1–E4 without conditioning on segment length.
+3. **§6.3 collinearity.** Miss + FA + Confusion sum to DER by construction. Regress WDER/cpWER on **the three components only** — never components *and* DER in the same model. Report standardized coefficients so components are rankable.
+4. **§6.2 mechanical correlation.** DER and cpWER share speaker-assignment error by construction, so their correlation is inflated for uninteresting reasons. The honest headline is the **contrast**: DER→WER (should be weak; WER ignores speakers) vs DER→WDER (should be strong). Lead §6.2 with that contrast, not the raw scatter.
+5. **§4.6 must be mixed-effects.** Random intercept for `recording_id` nested in `language`. 1,164 clips from 590 recordings makes independence false. Fixed effects: DER components, overlap ratio, speaker count, condition. Test DER×Overlap and DER×Condition interactions.
+6. **RQ5 is underpowered per-language.** Kashmiri is 20 clips. Report per-language results with bootstrap CIs (resampled by `recording_id`), and make **language-family** the level at which claims are made. Full 22-language table goes to supplementary.
 
 ## Build order
 
@@ -177,7 +252,10 @@ One row per **reference** segment: `sample_id`, `recording_id`, `system`, `seg_i
 1. Load metadata columns only from all 22 configs — parquet is columnar, so **do not download the 12 GB of audio for this**. Read via `HfFileSystem` + `pyarrow`.
 2. Build `clip_meta.parquet`: distributions by language, condition, speaker count, duration (§3.2–3.4).
 3. Compute per-clip overlap ratio from segment timestamps (§3.5); compute code-mixing index via Unicode-block token classification (§3.6).
-4. **GATE**: per-language overlap ratios must reproduce the README's published values (corpus 12.8%, Punjabi 6.1%, Maithili 24.7%, …) within tolerance. This validates segment/timestamp parsing **before any model runs** and catches the RTTM bugs that would silently poison every DER. Log pass/fail per language.
+4. **GATE 1**: per-language overlap ratios must reproduce the README's published values (corpus 12.8%, Punjabi 6.1%, Maithili 24.7%, …) within tolerance. This validates segment/timestamp parsing **before any model runs** and catches the RTTM bugs that would silently poison every DER. Log pass/fail per language.
+5. **GATE 2**: reproduce the benchmark paper's §5 near-field figures — per-language overlap *and* speakers-per-clip for the five languages they quote, plus in-the-wild being the lowest-overlap condition (6.5%). This exercises the speaker field and the `dataset_type` labels, which the overlap gate never touches: mislabelled conditions would pass Gate 1 and fail here.
+
+**Status: both gates PASS.** Gate 1: 22/22 languages within 3pp, corpus 12.62% vs 12.8%, MAE 0.20pp. Gate 2: 5/5 overlap, 5/5 speakers-per-clip within 0.3, in-the-wild lowest at 6.00%.
 
 ### Stage 1 — Baseline inference + scoring (§3.7, §5, §6.1)
 1. Run the frozen baseline over the corpus. Dev-loop on Mac with a handful of clips; full run on the 4070.
@@ -210,6 +288,43 @@ WhisperX re-run to show conclusions survive a baseline swap; 6–10 qualitative 
 - Claiming causal propagation from correlation alone. Segment-level alignment is what licenses the causal language — use it.
 - Running all 22 languages before the pipeline is validated on a small subset.
 
+## Performance — measured, and why it is what it is
+
+Baseline runs at **RTF ~0.073** on the 4070 (≈8.6 h for the corpus; oracle_diar
+≈4.1 h at RTF 0.038). That looks slow for models this small. It is not a
+misconfiguration — every option was measured and rejected for a reason:
+
+| Attempt | Result |
+|---|---|
+| Bigger/faster GPU | Pointless. GPU sits at **22.7% util, 41 W, 1.9 GB** — we are dispatch-bound, not compute-bound. ASR fires ~100 tiny GPU calls per clip, one per diarization turn. |
+| More worker processes | **Slower.** 2 workers = 231.7 s vs 216.1 s for 1, because each loads its own model copy: 11.9 GB of a 12.3 GB card, 97% occupancy, allocator thrash. |
+| Batching the per-turn ASR | **3–5x faster but changes the output.** Rejected — see below. |
+| ONNX IO binding | **Pointless.** Profiled one ASR call: the GPU→CPU mel copy is **0.09 ms (0.1%)**; the ONNX encoder is **64.22 ms (95%)**. |
+| CUDA Graphs | **Unavailable.** The textbook fix for launch-bound work, but it requires (a) every node on the CUDA EP — our graph has 2 Memcpy fallback nodes, and ORT says so explicitly ("unable to run CUDA graph"), and (b) static shapes, which our variable-length turns violate. |
+| TensorRT EP | Available but fuses kernels, so it changes arithmetic — the same objection as batching, plus long per-shape engine builds. Not attempted. |
+| **Merging same-speaker turns** | **Adopted.** RTF 0.073 → **0.057** and *better* WER/cpWER/WDER, with DER bit-identical. See §3.7. |
+
+**Why batching is off the table** (do not re-open without re-measuring):
+- The model is **bit-deterministic** for a fixed batch size — same chunk twice gives
+  identical output, so there is no dither to blame.
+- Padding a batch is **actively harmful**: mixing 0.6 s and 12.7 s turns changes
+  encoder activations by up to **1.26**. Their ONNX encoder does not mask padded
+  frames properly.
+- Even with **zero padding** (one chunk replicated N times) output shifts by
+  ~0.008 — ordinary cuDNN/ORT kernel-selection noise across batch sizes.
+- Net effect on what matters: **13–22% of decoded transcripts change** (Kashmiri
+  78%, Hindi 87%, Tamil 79% identical), and sort-by-length bucketing does **not**
+  help, confirming the batch dimension rather than padding dominates.
+- 20% transcript instability would be tolerable for a corpus average. It is not
+  tolerable here: §4.3/§4.4 classify **individual segments** and §4.6 regresses
+  **per clip**. Batch-size-dependent transcripts would inject noise straight into
+  the contribution.
+
+**The only clean way to go faster is more VRAM**, so that N *unmodified* processes
+fit — a 24 GB GPU holds 3 with headroom. Run the whole corpus on one machine
+though; splitting a frozen baseline across GPU architectures risks kernel-level
+differences in headline numbers.
+
 ## Hardware
 
 | Machine | Role |
@@ -219,6 +334,19 @@ WhisperX re-run to show conclusions survive a baseline swap; 6–10 qualitative 
 
 ## Environment
 `uv` manages everything, Python 3.11. `uv sync` for core (Mac: scoring, stats, plots); `uv sync --extra gpu` on the 4070. Never `pip install` into the venv directly.
+
+**Windows (the 4070 box) — three things that bite, all now handled:**
+- `meeteval` ships no wheels and its `setup.py` passes `-std=c++11`, which MSVC
+  ignores; the code then fails on designated initializers. Build with
+  `$env:CL="/std:c++20 /EHsc"` before `uv sync`. Without it, core sync fails outright.
+- PyPI's `win_amd64` torch wheel is **CPU-only** (116 MB vs ~2.5 GB), so a plain
+  `uv sync --extra gpu` silently yields a CPU build. `pyproject.toml` pins torch and
+  torchaudio to the `pytorch-cu128` index for win32/linux; macOS still resolves from PyPI.
+- `torchaudio` ≥ 2.9 removed `torchaudio.AudioMetaData`, which `pyannote.audio` 3.x
+  imports at module scope — pyannote will not import at all. Hence `torchaudio<2.9`.
+
+Verified working: torch 2.8.0+cu128, CUDA available on the RTX 4070, torchaudio 2.8.0,
+pyannote.audio 3.3.2, onnxruntime-gpu 1.29.0 with `CUDAExecutionProvider`, transformers 4.57.6.
 
 Scoring uses reference implementations — `pyannote.metrics` (DER + components), `jiwer` (WER), `meeteval` (cpWER). Do not hand-roll metric definitions.
 

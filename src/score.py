@@ -93,24 +93,36 @@ def diarization_error_rate(
 # --------------------------------------------------------------------------- #
 
 def word_error_rate(ref_text: str, hyp_text: str) -> dict[str, float]:
-    """Speaker-agnostic WER over the whole clip, with S/D/I counts.
+    """Speaker-agnostic WER and CER over the whole clip, with S/D/I counts.
 
     Both sides pass through the same normalization — asymmetric normalization is
     the documented way to silently inflate WER.
+
+    CER is reported alongside because **WER is not comparable across these 22
+    languages**. Its denominator is the orthographic word count, and Dravidian
+    words run 36% longer in characters than Indo-Aryan ones (5.76 vs 4.22,
+    measured over the whole corpus), so the same acoustic difficulty yields a
+    different WER purely from tokenization. That is enough to account for roughly
+    half of the benchmark paper's "Dravidian cpWER ~5pp above Indo-Aryan" gap.
+    CER is near-immune to this, so any cross-language claim must hold in both.
     """
     ref, hyp = normalize(ref_text), normalize(hyp_text)
     if not ref:
-        return dict(wer=0.0, n_sub=0, n_del=0, n_ins=0, n_ref_words=0, n_hyp_words=len(hyp.split()))
+        return dict(wer=0.0, n_sub=0, n_del=0, n_ins=0, n_ref_words=0,
+                    n_hyp_words=len(hyp.split()), cer=0.0, n_char_err=0, n_ref_chars=0)
 
     out = jiwer.process_words(ref, hyp)
-    n_ref = len(ref.split())
+    chars = jiwer.process_characters(ref, hyp)
     return dict(
         wer=float(out.wer),
         n_sub=int(out.substitutions),
         n_del=int(out.deletions),
         n_ins=int(out.insertions),
-        n_ref_words=n_ref,
+        n_ref_words=len(ref.split()),
         n_hyp_words=len(hyp.split()),
+        cer=float(chars.cer),
+        n_char_err=int(chars.substitutions + chars.deletions + chars.insertions),
+        n_ref_chars=len(ref.replace(" ", "")),
     )
 
 
@@ -144,6 +156,17 @@ def cp_wer(ref: list[Segment], hyp: list[Segment]) -> dict:
 
     res = cp_word_error_rate(ref_by, hyp_by)
     mapping = {r: h for r, h in res.assignment if r is not None and h is not None}
+
+    # DI-cpWER assigns hypothesis words to reference speakers optimally, so it
+    # *ignores* diarization errors. The difference is therefore the part of cpWER
+    # caused by diarization rather than by transcription:
+    #
+    #     cpWER − DI-cpWER  =  cost of getting the speakers wrong
+    #
+    # That is a decomposition, not a correlation, and it is a second opinion on
+    # WDER from a maintained library rather than from our own implementation.
+    di = _di_cp_wer(ref_by, hyp_by)
+
     return dict(
         cpwer=float(res.error_rate),
         assignment=mapping,
@@ -152,8 +175,50 @@ def cp_wer(ref: list[Segment], hyp: list[Segment]) -> dict:
         cp_substitutions=int(res.substitutions),
         cp_deletions=int(res.deletions),
         cp_insertions=int(res.insertions),
+        # `errors` and `length` are what a *pooled* corpus cpWER needs. Averaging
+        # per-clip rates instead would over-weight short clips, and the published
+        # figures are duration-weighted.
+        cp_errors=int(res.errors),
+        cp_length=int(res.length),
         missed_speaker=int(res.missed_speaker),
         falarm_speaker=int(res.falarm_speaker),
+        di_cpwer=di["di_cpwer"],
+        di_cp_errors=di["di_cp_errors"],
+        di_cp_length=di["di_cp_length"],
+        # Non-negative by construction: DI-cpWER optimises the assignment cpWER
+        # is held to, so it can only be lower.
+        diar_cost=float(res.error_rate) - di["di_cpwer"],
+    )
+
+
+def _di_cp_wer(ref_by: dict[str, str], hyp_by: dict[str, str]) -> dict:
+    """Diarization-invariant cpWER (§4.5). NaN if the library cannot supply it.
+
+    Unlike `cp_word_error_rate`, this one takes SegLST rather than a
+    speaker->text mapping, so the per-speaker streams are wrapped as one segment
+    each.
+    """
+    try:
+        from meeteval.io.seglst import SegLST
+        from meeteval.wer import greedy_di_cp_word_error_rate
+    except ImportError:  # older meeteval without DI-cpWER
+        return dict(di_cpwer=float("nan"), di_cp_errors=0, di_cp_length=0)
+
+    def to_seglst(by_speaker: dict[str, str]) -> "SegLST":
+        return SegLST([
+            {"segment_index": i, "speaker": spk, "words": text}
+            for i, (spk, text) in enumerate(sorted(by_speaker.items()))
+        ])
+
+    try:
+        res = greedy_di_cp_word_error_rate(to_seglst(ref_by), to_seglst(hyp_by))
+    except Exception:
+        return dict(di_cpwer=float("nan"), di_cp_errors=0, di_cp_length=0)
+
+    return dict(
+        di_cpwer=float(res.error_rate),
+        di_cp_errors=int(res.errors),
+        di_cp_length=int(res.length),
     )
 
 
@@ -246,14 +311,25 @@ class ClipScores:
     wder: dict = field(default_factory=dict)
 
     def flat(self) -> dict:
+        """One flat row per clip.
+
+        Carries the raw numerators and denominators alongside the rates, not just
+        the rates: every corpus aggregate in this study is pooled (sum of errors
+        over sum of reference units), never a mean of per-clip rates.
+        """
         out = {}
         out.update({k: v for k, v in self.der.items()})
         out.update({k: v for k, v in self.wer.items()})
-        out["cpwer"] = self.cpwer.get("cpwer")
-        out["n_ref_speakers"] = self.cpwer.get("n_ref_speakers")
-        out["n_hyp_speakers"] = self.cpwer.get("n_hyp_speakers")
+        for key in ("cpwer", "n_ref_speakers", "n_hyp_speakers",
+                    "cp_errors", "cp_length", "missed_speaker", "falarm_speaker",
+                    "di_cpwer", "di_cp_errors", "di_cp_length", "diar_cost"):
+            out[key] = self.cpwer.get(key)
         out["wder"] = self.wder.get("wder")
         out["n_scored_words"] = self.wder.get("n_scored")
+        out["n_wrong_spk_words"] = (
+            (self.wder.get("n_correct_wrong_spk") or 0)
+            + (self.wder.get("n_sub_wrong_spk") or 0)
+        )
         return out
 
 

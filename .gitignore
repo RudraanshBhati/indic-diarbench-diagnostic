@@ -28,3 +28,8 @@ reports/figures/*.pdf
 # office temp files
 ~$*
 .DS_Store
+
+# stage 1 outputs — regenerate with scripts/run_inference.py
+data/hyp/
+data/exports/
+data/sarvam_work/

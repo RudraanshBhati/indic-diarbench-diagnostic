@@ -20,7 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from constants import (  # noqa: E402
     CMI_BIN_EDGES, CMI_BIN_LABELS, DATA_DIR, LANGUAGE_SCRIPT,
     OVERLAP_BIN_EDGES, OVERLAP_BIN_LABELS, OVERLAP_GATE_ABS_TOL_PP,
-    OVERLAP_GATE_CORPUS_TOL_PP, speaker_bin,
+    OVERLAP_GATE_CORPUS_TOL_PP, PAPER5_ITW_OVERLAP_PCT, PAPER5_NEARFIELD,
+    SPEAKERS_PER_CLIP_TOL, speaker_bin,
 )
 from data import load_all_meta  # noqa: E402
 from normalize import code_mixing_index, code_switch_spans, strip_tags  # noqa: E402
@@ -135,6 +136,54 @@ def run_overlap_gate(meta: pd.DataFrame) -> tuple[bool, pd.DataFrame, str]:
     return passed, cmp_df, report
 
 
+def run_paper5_gate(meta: pd.DataFrame) -> tuple[bool, pd.DataFrame, str]:
+    """STAGE 0 GATE, part 2 — reproduce the benchmark paper's §5 near-field figures.
+
+    Independent of the overlap gate in what it exercises: the speaker field and
+    the `dataset_type` labels, neither of which the overlap ratio touches. If the
+    condition labels were misread, overlap would still reproduce and this would
+    not.
+    """
+    nf = meta[meta.dataset_type == "Near field"]
+
+    rows = []
+    for lang, (pub_ovl, pub_spk, _) in PAPER5_NEARFIELD.items():
+        g = nf[nf.language == lang]
+        ours_ovl = _weighted_overlap(g, "overlap_ratio")
+        ours_spk = g.num_speakers.mean()
+        rows.append({
+            "language": lang,
+            "n_clips": len(g),
+            "n_recordings": g.recording_id.nunique(),
+            "overlap_ours": ours_ovl,
+            "overlap_pub": pub_ovl,
+            "spk_per_clip_ours": ours_spk,
+            "spk_per_clip_pub": pub_spk,
+            "overlap_ok": abs(ours_ovl - pub_ovl) <= OVERLAP_GATE_ABS_TOL_PP,
+            "speakers_ok": abs(ours_spk - pub_spk) <= SPEAKERS_PER_CLIP_TOL,
+        })
+    df = pd.DataFrame(rows)
+
+    # "In-the-wild ... have the lowest overlap (6.5%)" — paper §5.
+    by_cond = {c: _weighted_overlap(g, "overlap_ratio")
+               for c, g in meta.groupby("dataset_type")}
+    itw = by_cond.get("In the wild", float("nan"))
+    itw_ok = (abs(itw - PAPER5_ITW_OVERLAP_PCT) <= OVERLAP_GATE_ABS_TOL_PP
+              and itw == min(by_cond.values()))
+
+    passed = bool(df.overlap_ok.all() and df.speakers_ok.all() and itw_ok)
+    report = (
+        "  condition overlap: "
+        + ", ".join(f"{c}={v:.2f}%" for c, v in sorted(by_cond.items(), key=lambda kv: kv[1]))
+        + f"\n  in-the-wild lowest at {itw:.2f}% vs published {PAPER5_ITW_OVERLAP_PCT}% "
+        f"[{'PASS' if itw_ok else 'FAIL'}]"
+        f"\n  per-language: overlap {int(df.overlap_ok.sum())}/{len(df)}, "
+        f"speakers/clip {int(df.speakers_ok.sum())}/{len(df)} "
+        f"(tol {SPEAKERS_PER_CLIP_TOL})"
+    )
+    return passed, df, report
+
+
 def main() -> int:
     print("=" * 78)
     print("STAGE 0 — corpus audit + parsing validation (metadata only, no audio)")
@@ -184,23 +233,33 @@ def main() -> int:
     for tag, n in sorted(tags.items(), key=lambda kv: -kv[1])[:15]:
         print(f"         {n:6d}  {tag}")
 
-    print("\n[4/4] STAGE 0 GATE — overlap ratio vs published values")
+    print("\n[4/5] STAGE 0 GATE 1 — overlap ratio vs published values")
     passed, cmp_df, report = run_overlap_gate(meta)
     print(cmp_df[["language", "n_clips", "hours_ours", "hours_published",
                   "overlap_union_pct", "overlap_sum_pct", "overlap_published_pct",
                   "gate_pass"]].round(2).to_string(index=False))
     print("\n" + report)
 
+    print("\n[5/5] STAGE 0 GATE 2 — benchmark paper §5 near-field figures")
+    passed5, p5_df, report5 = run_paper5_gate(meta)
+    print(p5_df.round(2).to_string(index=False))
+    print(report5)
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     meta.to_parquet(DATA_DIR / "clip_meta.parquet", index=False)
     cmp_df.to_csv(DATA_DIR / "stage0_gate.csv", index=False)
+    p5_df.to_csv(DATA_DIR / "stage0_gate_paper5.csv", index=False)
     print(f"\nwrote {DATA_DIR / 'clip_meta.parquet'}  ({len(meta)} rows)")
     print(f"wrote {DATA_DIR / 'stage0_gate.csv'}")
+    print(f"wrote {DATA_DIR / 'stage0_gate_paper5.csv'}")
 
+    both = passed and passed5
     print("\n" + "=" * 78)
-    print(f"STAGE 0 GATE: {'PASS' if passed else 'FAIL'}")
+    print(f"STAGE 0 GATE 1 (overlap vs README) : {'PASS' if passed else 'FAIL'}")
+    print(f"STAGE 0 GATE 2 (paper §5 figures)  : {'PASS' if passed5 else 'FAIL'}")
+    print(f"STAGE 0 OVERALL                    : {'PASS' if both else 'FAIL'}")
     print("=" * 78)
-    return 0 if passed else 1
+    return 0 if both else 1
 
 
 if __name__ == "__main__":

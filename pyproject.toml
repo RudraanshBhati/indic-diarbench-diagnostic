@@ -35,14 +35,41 @@ dependencies = [
 
 [project.optional-dependencies]
 # Stage 1 inference. Install on the RTX 4070 box only:  uv sync --extra gpu
+#
+# Version choices are deliberate, not "latest wins":
+#   torchaudio <2.9      — 2.9 removed `torchaudio.AudioMetaData`, which
+#                          pyannote.audio 3.x imports at module level. Verified:
+#                          2.9.1 fails to import pyannote.audio at all.
+#   torch, matching      — CUDA 12.8 wheels. Keeps torch and onnxruntime-gpu on
+#                          the same CUDA major, which CUDA 13 torch would break.
+#   pyannote.audio <4    — the frozen baseline is the speaker-diarization-3.1
+#                          checkpoint, which shipped for the 3.x pipeline API.
+#   transformers <5      — IndicConformer ships custom remote code written
+#                          against the 4.x API.
+#   onnxruntime-gpu      — IndicConformer is distributed as ONNX graphs, not
+#                          torch weights; this is its actual runtime.
 gpu = [
-    "torch>=2.4",
-    "transformers>=4.45",
+    "torch>=2.7,<2.9",
+    "torchaudio>=2.7,<2.9",
+    "onnxruntime-gpu>=1.20",
+    "transformers>=4.45,<5",
     "faster-whisper>=1.0",
-    "pyannote.audio>=3.3",
+    "pyannote.audio>=3.3,<4",
     "accelerate>=1.0",
 ]
-# Stage 2-4 downstream LLM runs.
+# Independent re-implementations, used only to cross-check our scorers against a
+# second opinion (scripts/crosscheck_metrics.py). Kept out of the core so the
+# analysis environment never depends on them.
+#   uv sync --extra validate
+# On Windows this needs PYTHONUTF8=1 as well as CL — spy-der's setup.py reads its
+# README with the default codec and dies on cp1252.
+validate = [
+    "spy-der>=0.4",       # independent C++ DER, cross-checks pyannote.metrics
+    "torchmetrics>=1.0",  # independent WER, cross-checks jiwer
+    "sarvamai>=0.1",      # reproduce a published Table 3 row end-to-end
+]
+# Deferred LLM-downstream study (docs/deferred_downstream_study.md). Not part of
+# the diagnostic paper's build order.
 llm = [
     "vllm>=0.6; sys_platform == 'linux'",
     "openai>=1.50",
@@ -58,8 +85,20 @@ dev = [
 ]
 
 [tool.uv]
-# torch wheels for CPU on macOS come from PyPI; the 4070 box resolves CUDA wheels.
 default-groups = ["dev"]
+
+# PyPI's win_amd64 torch wheel is CPU-only (116 MB vs ~2.5 GB), so a plain
+# `uv sync --extra gpu` on the 4070 box silently yields a CPU build. CUDA wheels
+# for Windows live only on PyTorch's own index. macOS keeps resolving from PyPI,
+# where the default wheel is the right one.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+torchaudio = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
 
 [tool.ruff]
 line-length = 100

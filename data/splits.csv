@@ -1,0 +1,591 @@
+recording_id,language,dataset_type,language_tier,split
+assamese_nf_001,Assamese,Near field,two_recording,test
+assamese_nf_002,Assamese,Near field,two_recording,dev
+bengali_ff_001,Bengali,Far field,multi_recording,test
+bengali_ff_002,Bengali,Far field,multi_recording,test
+bengali_ff_003,Bengali,Far field,multi_recording,test
+bengali_ff_004,Bengali,Far field,multi_recording,dev
+bengali_ff_005,Bengali,Far field,multi_recording,dev
+bengali_ff_006,Bengali,Far field,multi_recording,dev
+bengali_ff_007,Bengali,Far field,multi_recording,dev
+bengali_ff_008,Bengali,Far field,multi_recording,dev
+bengali_ff_009,Bengali,Far field,multi_recording,test
+bengali_ff_010,Bengali,Far field,multi_recording,test
+bengali_ff_011,Bengali,Far field,multi_recording,test
+bengali_ff_012,Bengali,Far field,multi_recording,dev
+bengali_ff_013,Bengali,Far field,multi_recording,test
+bengali_ff_014,Bengali,Far field,multi_recording,test
+bengali_ff_015,Bengali,Far field,multi_recording,test
+bengali_ff_016,Bengali,Far field,multi_recording,dev
+bengali_ff_017,Bengali,Far field,multi_recording,test
+bengali_ff_018,Bengali,Far field,multi_recording,test
+bengali_ff_019,Bengali,Far field,multi_recording,test
+bengali_ff_020,Bengali,Far field,multi_recording,test
+bengali_ff_021,Bengali,Far field,multi_recording,test
+bengali_ff_022,Bengali,Far field,multi_recording,test
+bengali_ff_023,Bengali,Far field,multi_recording,test
+bengali_itw_001,Bengali,In the wild,multi_recording,test
+bengali_itw_002,Bengali,In the wild,multi_recording,test
+bengali_itw_003,Bengali,In the wild,multi_recording,test
+bengali_itw_004,Bengali,In the wild,multi_recording,test
+bengali_itw_005,Bengali,In the wild,multi_recording,test
+bengali_itw_006,Bengali,In the wild,multi_recording,test
+bengali_itw_007,Bengali,In the wild,multi_recording,dev
+bengali_itw_008,Bengali,In the wild,multi_recording,dev
+bengali_itw_009,Bengali,In the wild,multi_recording,test
+bengali_itw_010,Bengali,In the wild,multi_recording,dev
+bengali_itw_011,Bengali,In the wild,multi_recording,test
+bengali_itw_012,Bengali,In the wild,multi_recording,test
+bengali_itw_013,Bengali,In the wild,multi_recording,test
+bengali_itw_014,Bengali,In the wild,multi_recording,test
+bengali_itw_015,Bengali,In the wild,multi_recording,test
+bengali_itw_016,Bengali,In the wild,multi_recording,test
+bengali_itw_017,Bengali,In the wild,multi_recording,dev
+bengali_itw_018,Bengali,In the wild,multi_recording,dev
+bengali_itw_019,Bengali,In the wild,multi_recording,test
+bengali_itw_020,Bengali,In the wild,multi_recording,test
+bengali_itw_021,Bengali,In the wild,multi_recording,test
+bengali_itw_022,Bengali,In the wild,multi_recording,dev
+bengali_itw_023,Bengali,In the wild,multi_recording,test
+bengali_itw_024,Bengali,In the wild,multi_recording,test
+bengali_itw_025,Bengali,In the wild,multi_recording,dev
+bengali_itw_026,Bengali,In the wild,multi_recording,dev
+bengali_itw_027,Bengali,In the wild,multi_recording,test
+bengali_itw_028,Bengali,In the wild,multi_recording,test
+bengali_nf_001,Bengali,Near field,multi_recording,test
+bengali_nf_002,Bengali,Near field,multi_recording,test
+bengali_nf_003,Bengali,Near field,multi_recording,dev
+bengali_nf_004,Bengali,Near field,multi_recording,dev
+bengali_nf_005,Bengali,Near field,multi_recording,test
+bengali_nf_006,Bengali,Near field,multi_recording,dev
+bengali_nf_007,Bengali,Near field,multi_recording,dev
+bengali_nf_008,Bengali,Near field,multi_recording,test
+bengali_nf_009,Bengali,Near field,multi_recording,test
+bengali_nf_010,Bengali,Near field,multi_recording,test
+bengali_nf_011,Bengali,Near field,multi_recording,test
+bengali_nf_012,Bengali,Near field,multi_recording,test
+bengali_nf_013,Bengali,Near field,multi_recording,test
+bengali_nf_014,Bengali,Near field,multi_recording,test
+bengali_nf_015,Bengali,Near field,multi_recording,dev
+bengali_nf_016,Bengali,Near field,multi_recording,dev
+bengali_nf_017,Bengali,Near field,multi_recording,test
+bengali_nf_018,Bengali,Near field,multi_recording,test
+bengali_nf_019,Bengali,Near field,multi_recording,test
+bengali_nf_020,Bengali,Near field,multi_recording,test
+bengali_nf_021,Bengali,Near field,multi_recording,test
+bengali_nf_022,Bengali,Near field,multi_recording,test
+bengali_nf_023,Bengali,Near field,multi_recording,dev
+bodo_nf_001,Bodo,Near field,two_recording,dev
+bodo_nf_002,Bodo,Near field,two_recording,test
+dogri_nf_001,Dogri,Near field,two_recording,dev
+dogri_nf_002,Dogri,Near field,two_recording,test
+gujarati_ff_001,Gujarati,Far field,multi_recording,test
+gujarati_ff_002,Gujarati,Far field,multi_recording,test
+gujarati_ff_003,Gujarati,Far field,multi_recording,test
+gujarati_ff_004,Gujarati,Far field,multi_recording,dev
+gujarati_ff_005,Gujarati,Far field,multi_recording,dev
+gujarati_ff_006,Gujarati,Far field,multi_recording,test
+gujarati_ff_007,Gujarati,Far field,multi_recording,test
+gujarati_ff_008,Gujarati,Far field,multi_recording,test
+gujarati_ff_009,Gujarati,Far field,multi_recording,test
+gujarati_ff_010,Gujarati,Far field,multi_recording,test
+gujarati_ff_011,Gujarati,Far field,multi_recording,dev
+gujarati_ff_012,Gujarati,Far field,multi_recording,dev
+gujarati_ff_013,Gujarati,Far field,multi_recording,test
+gujarati_ff_014,Gujarati,Far field,multi_recording,test
+gujarati_ff_015,Gujarati,Far field,multi_recording,test
+gujarati_ff_016,Gujarati,Far field,multi_recording,dev
+gujarati_ff_017,Gujarati,Far field,multi_recording,test
+gujarati_ff_018,Gujarati,Far field,multi_recording,dev
+gujarati_ff_019,Gujarati,Far field,multi_recording,dev
+gujarati_ff_020,Gujarati,Far field,multi_recording,test
+gujarati_ff_021,Gujarati,Far field,multi_recording,test
+gujarati_ff_022,Gujarati,Far field,multi_recording,test
+gujarati_ff_023,Gujarati,Far field,multi_recording,test
+gujarati_itw_001,Gujarati,In the wild,multi_recording,test
+gujarati_itw_002,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_003,Gujarati,In the wild,multi_recording,test
+gujarati_itw_004,Gujarati,In the wild,multi_recording,test
+gujarati_itw_005,Gujarati,In the wild,multi_recording,test
+gujarati_itw_006,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_007,Gujarati,In the wild,multi_recording,test
+gujarati_itw_008,Gujarati,In the wild,multi_recording,test
+gujarati_itw_009,Gujarati,In the wild,multi_recording,test
+gujarati_itw_010,Gujarati,In the wild,multi_recording,test
+gujarati_itw_011,Gujarati,In the wild,multi_recording,test
+gujarati_itw_012,Gujarati,In the wild,multi_recording,test
+gujarati_itw_013,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_014,Gujarati,In the wild,multi_recording,test
+gujarati_itw_015,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_016,Gujarati,In the wild,multi_recording,test
+gujarati_itw_017,Gujarati,In the wild,multi_recording,test
+gujarati_itw_018,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_019,Gujarati,In the wild,multi_recording,dev
+gujarati_itw_020,Gujarati,In the wild,multi_recording,test
+gujarati_nf_001,Gujarati,Near field,multi_recording,test
+gujarati_nf_002,Gujarati,Near field,multi_recording,test
+gujarati_nf_003,Gujarati,Near field,multi_recording,test
+gujarati_nf_004,Gujarati,Near field,multi_recording,test
+gujarati_nf_005,Gujarati,Near field,multi_recording,test
+gujarati_nf_006,Gujarati,Near field,multi_recording,test
+gujarati_nf_007,Gujarati,Near field,multi_recording,test
+gujarati_nf_008,Gujarati,Near field,multi_recording,dev
+gujarati_nf_009,Gujarati,Near field,multi_recording,test
+gujarati_nf_010,Gujarati,Near field,multi_recording,dev
+gujarati_nf_011,Gujarati,Near field,multi_recording,test
+gujarati_nf_012,Gujarati,Near field,multi_recording,dev
+gujarati_nf_013,Gujarati,Near field,multi_recording,test
+gujarati_nf_014,Gujarati,Near field,multi_recording,test
+gujarati_nf_015,Gujarati,Near field,multi_recording,dev
+gujarati_nf_016,Gujarati,Near field,multi_recording,test
+gujarati_nf_017,Gujarati,Near field,multi_recording,dev
+gujarati_nf_018,Gujarati,Near field,multi_recording,test
+gujarati_nf_019,Gujarati,Near field,multi_recording,dev
+gujarati_nf_020,Gujarati,Near field,multi_recording,dev
+gujarati_nf_021,Gujarati,Near field,multi_recording,test
+gujarati_nf_022,Gujarati,Near field,multi_recording,test
+gujarati_nf_023,Gujarati,Near field,multi_recording,test
+hindi_ff_001,Hindi,Far field,multi_recording,test
+hindi_ff_002,Hindi,Far field,multi_recording,dev
+hindi_ff_003,Hindi,Far field,multi_recording,test
+hindi_ff_004,Hindi,Far field,multi_recording,dev
+hindi_ff_005,Hindi,Far field,multi_recording,test
+hindi_ff_006,Hindi,Far field,multi_recording,test
+hindi_ff_007,Hindi,Far field,multi_recording,dev
+hindi_ff_008,Hindi,Far field,multi_recording,test
+hindi_ff_009,Hindi,Far field,multi_recording,dev
+hindi_ff_010,Hindi,Far field,multi_recording,test
+hindi_ff_011,Hindi,Far field,multi_recording,dev
+hindi_ff_012,Hindi,Far field,multi_recording,test
+hindi_ff_013,Hindi,Far field,multi_recording,test
+hindi_ff_014,Hindi,Far field,multi_recording,test
+hindi_ff_015,Hindi,Far field,multi_recording,test
+hindi_ff_016,Hindi,Far field,multi_recording,test
+hindi_ff_017,Hindi,Far field,multi_recording,test
+hindi_ff_018,Hindi,Far field,multi_recording,test
+hindi_ff_019,Hindi,Far field,multi_recording,test
+hindi_ff_020,Hindi,Far field,multi_recording,dev
+hindi_ff_021,Hindi,Far field,multi_recording,test
+hindi_ff_022,Hindi,Far field,multi_recording,test
+hindi_ff_023,Hindi,Far field,multi_recording,dev
+hindi_itw_001,Hindi,In the wild,multi_recording,test
+hindi_itw_002,Hindi,In the wild,multi_recording,dev
+hindi_itw_003,Hindi,In the wild,multi_recording,test
+hindi_itw_004,Hindi,In the wild,multi_recording,test
+hindi_itw_005,Hindi,In the wild,multi_recording,test
+hindi_itw_006,Hindi,In the wild,multi_recording,test
+hindi_itw_007,Hindi,In the wild,multi_recording,dev
+hindi_itw_008,Hindi,In the wild,multi_recording,test
+hindi_itw_009,Hindi,In the wild,multi_recording,test
+hindi_itw_010,Hindi,In the wild,multi_recording,test
+hindi_itw_011,Hindi,In the wild,multi_recording,dev
+hindi_itw_012,Hindi,In the wild,multi_recording,test
+hindi_itw_013,Hindi,In the wild,multi_recording,test
+hindi_itw_014,Hindi,In the wild,multi_recording,dev
+hindi_itw_015,Hindi,In the wild,multi_recording,test
+hindi_itw_016,Hindi,In the wild,multi_recording,dev
+hindi_itw_017,Hindi,In the wild,multi_recording,test
+hindi_itw_018,Hindi,In the wild,multi_recording,test
+hindi_nf_001,Hindi,Near field,multi_recording,test
+hindi_nf_002,Hindi,Near field,multi_recording,dev
+hindi_nf_003,Hindi,Near field,multi_recording,dev
+hindi_nf_004,Hindi,Near field,multi_recording,test
+hindi_nf_005,Hindi,Near field,multi_recording,test
+hindi_nf_006,Hindi,Near field,multi_recording,test
+hindi_nf_007,Hindi,Near field,multi_recording,test
+hindi_nf_008,Hindi,Near field,multi_recording,test
+hindi_nf_009,Hindi,Near field,multi_recording,test
+hindi_nf_010,Hindi,Near field,multi_recording,test
+hindi_nf_011,Hindi,Near field,multi_recording,test
+hindi_nf_012,Hindi,Near field,multi_recording,test
+hindi_nf_013,Hindi,Near field,multi_recording,dev
+hindi_nf_014,Hindi,Near field,multi_recording,test
+hindi_nf_015,Hindi,Near field,multi_recording,test
+hindi_nf_016,Hindi,Near field,multi_recording,dev
+hindi_nf_017,Hindi,Near field,multi_recording,test
+hindi_nf_018,Hindi,Near field,multi_recording,test
+hindi_nf_019,Hindi,Near field,multi_recording,dev
+hindi_nf_020,Hindi,Near field,multi_recording,test
+hindi_nf_021,Hindi,Near field,multi_recording,dev
+hindi_nf_022,Hindi,Near field,multi_recording,test
+hindi_nf_023,Hindi,Near field,multi_recording,dev
+kannada_ff_001,Kannada,Far field,multi_recording,test
+kannada_ff_002,Kannada,Far field,multi_recording,dev
+kannada_ff_003,Kannada,Far field,multi_recording,test
+kannada_ff_004,Kannada,Far field,multi_recording,test
+kannada_ff_005,Kannada,Far field,multi_recording,dev
+kannada_ff_006,Kannada,Far field,multi_recording,test
+kannada_ff_007,Kannada,Far field,multi_recording,test
+kannada_ff_008,Kannada,Far field,multi_recording,dev
+kannada_ff_009,Kannada,Far field,multi_recording,test
+kannada_ff_010,Kannada,Far field,multi_recording,test
+kannada_ff_011,Kannada,Far field,multi_recording,dev
+kannada_ff_012,Kannada,Far field,multi_recording,test
+kannada_ff_013,Kannada,Far field,multi_recording,test
+kannada_ff_014,Kannada,Far field,multi_recording,dev
+kannada_ff_015,Kannada,Far field,multi_recording,test
+kannada_ff_016,Kannada,Far field,multi_recording,test
+kannada_ff_017,Kannada,Far field,multi_recording,test
+kannada_itw_001,Kannada,In the wild,multi_recording,test
+kannada_itw_002,Kannada,In the wild,multi_recording,dev
+kannada_itw_003,Kannada,In the wild,multi_recording,dev
+kannada_itw_004,Kannada,In the wild,multi_recording,test
+kannada_itw_005,Kannada,In the wild,multi_recording,test
+kannada_itw_006,Kannada,In the wild,multi_recording,test
+kannada_itw_007,Kannada,In the wild,multi_recording,test
+kannada_itw_008,Kannada,In the wild,multi_recording,dev
+kannada_itw_009,Kannada,In the wild,multi_recording,test
+kannada_itw_010,Kannada,In the wild,multi_recording,test
+kannada_itw_011,Kannada,In the wild,multi_recording,test
+kannada_itw_012,Kannada,In the wild,multi_recording,test
+kannada_itw_013,Kannada,In the wild,multi_recording,test
+kannada_itw_014,Kannada,In the wild,multi_recording,test
+kannada_itw_015,Kannada,In the wild,multi_recording,test
+kannada_itw_016,Kannada,In the wild,multi_recording,test
+kannada_itw_017,Kannada,In the wild,multi_recording,dev
+kannada_itw_018,Kannada,In the wild,multi_recording,dev
+kannada_itw_019,Kannada,In the wild,multi_recording,test
+kannada_itw_020,Kannada,In the wild,multi_recording,dev
+kannada_itw_021,Kannada,In the wild,multi_recording,test
+kannada_itw_022,Kannada,In the wild,multi_recording,test
+kannada_itw_023,Kannada,In the wild,multi_recording,dev
+kannada_itw_024,Kannada,In the wild,multi_recording,dev
+kannada_itw_025,Kannada,In the wild,multi_recording,test
+kannada_nf_001,Kannada,Near field,multi_recording,test
+kannada_nf_002,Kannada,Near field,multi_recording,dev
+kannada_nf_003,Kannada,Near field,multi_recording,test
+kannada_nf_004,Kannada,Near field,multi_recording,test
+kannada_nf_005,Kannada,Near field,multi_recording,test
+kannada_nf_006,Kannada,Near field,multi_recording,test
+kannada_nf_007,Kannada,Near field,multi_recording,test
+kannada_nf_008,Kannada,Near field,multi_recording,dev
+kannada_nf_009,Kannada,Near field,multi_recording,test
+kannada_nf_010,Kannada,Near field,multi_recording,dev
+kannada_nf_011,Kannada,Near field,multi_recording,test
+kannada_nf_012,Kannada,Near field,multi_recording,test
+kannada_nf_013,Kannada,Near field,multi_recording,test
+kannada_nf_014,Kannada,Near field,multi_recording,dev
+kannada_nf_015,Kannada,Near field,multi_recording,test
+kannada_nf_016,Kannada,Near field,multi_recording,test
+kannada_nf_017,Kannada,Near field,multi_recording,dev
+kannada_nf_018,Kannada,Near field,multi_recording,dev
+kannada_nf_019,Kannada,Near field,multi_recording,test
+kannada_nf_020,Kannada,Near field,multi_recording,test
+kannada_nf_021,Kannada,Near field,multi_recording,dev
+kannada_nf_022,Kannada,Near field,multi_recording,test
+kashmiri_nf_001,Kashmiri,Near field,two_recording,dev
+kashmiri_nf_002,Kashmiri,Near field,two_recording,test
+konkani_nf_001,Konkani,Near field,two_recording,dev
+konkani_nf_002,Konkani,Near field,two_recording,test
+maithili_nf_001,Maithili,Near field,two_recording,test
+maithili_nf_002,Maithili,Near field,two_recording,dev
+malayalam_itw_001,Malayalam,In the wild,multi_recording,test
+malayalam_itw_002,Malayalam,In the wild,multi_recording,test
+malayalam_itw_003,Malayalam,In the wild,multi_recording,test
+malayalam_itw_004,Malayalam,In the wild,multi_recording,test
+malayalam_itw_005,Malayalam,In the wild,multi_recording,dev
+malayalam_itw_006,Malayalam,In the wild,multi_recording,test
+malayalam_itw_007,Malayalam,In the wild,multi_recording,test
+malayalam_itw_008,Malayalam,In the wild,multi_recording,test
+malayalam_itw_009,Malayalam,In the wild,multi_recording,test
+malayalam_itw_010,Malayalam,In the wild,multi_recording,dev
+malayalam_itw_011,Malayalam,In the wild,multi_recording,test
+malayalam_itw_012,Malayalam,In the wild,multi_recording,test
+malayalam_itw_013,Malayalam,In the wild,multi_recording,dev
+malayalam_itw_014,Malayalam,In the wild,multi_recording,dev
+malayalam_itw_015,Malayalam,In the wild,multi_recording,test
+malayalam_itw_016,Malayalam,In the wild,multi_recording,dev
+malayalam_itw_017,Malayalam,In the wild,multi_recording,test
+malayalam_itw_018,Malayalam,In the wild,multi_recording,test
+malayalam_nf_001,Malayalam,Near field,multi_recording,test
+malayalam_nf_002,Malayalam,Near field,multi_recording,dev
+manipuri_nf_001,Manipuri,Near field,two_recording,test
+manipuri_nf_002,Manipuri,Near field,two_recording,dev
+marathi_ff_001,Marathi,Far field,multi_recording,test
+marathi_ff_002,Marathi,Far field,multi_recording,dev
+marathi_ff_003,Marathi,Far field,multi_recording,test
+marathi_ff_004,Marathi,Far field,multi_recording,test
+marathi_ff_005,Marathi,Far field,multi_recording,dev
+marathi_ff_006,Marathi,Far field,multi_recording,test
+marathi_ff_007,Marathi,Far field,multi_recording,test
+marathi_ff_008,Marathi,Far field,multi_recording,test
+marathi_ff_009,Marathi,Far field,multi_recording,dev
+marathi_ff_010,Marathi,Far field,multi_recording,dev
+marathi_ff_011,Marathi,Far field,multi_recording,test
+marathi_ff_012,Marathi,Far field,multi_recording,test
+marathi_ff_013,Marathi,Far field,multi_recording,test
+marathi_ff_014,Marathi,Far field,multi_recording,test
+marathi_ff_015,Marathi,Far field,multi_recording,test
+marathi_ff_016,Marathi,Far field,multi_recording,test
+marathi_ff_017,Marathi,Far field,multi_recording,dev
+marathi_ff_018,Marathi,Far field,multi_recording,test
+marathi_ff_019,Marathi,Far field,multi_recording,test
+marathi_ff_020,Marathi,Far field,multi_recording,dev
+marathi_ff_021,Marathi,Far field,multi_recording,dev
+marathi_ff_022,Marathi,Far field,multi_recording,test
+marathi_itw_001,Marathi,In the wild,multi_recording,test
+marathi_itw_002,Marathi,In the wild,multi_recording,test
+marathi_itw_003,Marathi,In the wild,multi_recording,dev
+marathi_itw_004,Marathi,In the wild,multi_recording,dev
+marathi_itw_005,Marathi,In the wild,multi_recording,dev
+marathi_itw_006,Marathi,In the wild,multi_recording,dev
+marathi_itw_007,Marathi,In the wild,multi_recording,test
+marathi_itw_008,Marathi,In the wild,multi_recording,test
+marathi_itw_009,Marathi,In the wild,multi_recording,test
+marathi_itw_010,Marathi,In the wild,multi_recording,test
+marathi_itw_011,Marathi,In the wild,multi_recording,test
+marathi_itw_012,Marathi,In the wild,multi_recording,test
+marathi_itw_013,Marathi,In the wild,multi_recording,test
+marathi_itw_014,Marathi,In the wild,multi_recording,test
+marathi_itw_015,Marathi,In the wild,multi_recording,dev
+marathi_itw_016,Marathi,In the wild,multi_recording,test
+marathi_itw_017,Marathi,In the wild,multi_recording,test
+marathi_itw_018,Marathi,In the wild,multi_recording,dev
+marathi_itw_019,Marathi,In the wild,multi_recording,test
+marathi_itw_020,Marathi,In the wild,multi_recording,test
+marathi_itw_021,Marathi,In the wild,multi_recording,test
+marathi_nf_001,Marathi,Near field,multi_recording,test
+marathi_nf_002,Marathi,Near field,multi_recording,dev
+marathi_nf_003,Marathi,Near field,multi_recording,test
+marathi_nf_004,Marathi,Near field,multi_recording,test
+marathi_nf_005,Marathi,Near field,multi_recording,test
+marathi_nf_006,Marathi,Near field,multi_recording,test
+marathi_nf_007,Marathi,Near field,multi_recording,test
+marathi_nf_008,Marathi,Near field,multi_recording,test
+marathi_nf_009,Marathi,Near field,multi_recording,test
+marathi_nf_010,Marathi,Near field,multi_recording,dev
+marathi_nf_011,Marathi,Near field,multi_recording,test
+marathi_nf_012,Marathi,Near field,multi_recording,test
+marathi_nf_013,Marathi,Near field,multi_recording,test
+marathi_nf_014,Marathi,Near field,multi_recording,dev
+marathi_nf_015,Marathi,Near field,multi_recording,dev
+marathi_nf_016,Marathi,Near field,multi_recording,dev
+marathi_nf_017,Marathi,Near field,multi_recording,dev
+marathi_nf_018,Marathi,Near field,multi_recording,test
+marathi_nf_019,Marathi,Near field,multi_recording,test
+marathi_nf_020,Marathi,Near field,multi_recording,dev
+marathi_nf_021,Marathi,Near field,multi_recording,test
+marathi_nf_022,Marathi,Near field,multi_recording,test
+marathi_nf_023,Marathi,Near field,multi_recording,test
+nepali_nf_001,Nepali,Near field,two_recording,test
+nepali_nf_002,Nepali,Near field,two_recording,dev
+odia_itw_001,Odia,In the wild,multi_recording,dev
+odia_itw_002,Odia,In the wild,multi_recording,test
+odia_itw_003,Odia,In the wild,multi_recording,dev
+odia_itw_004,Odia,In the wild,multi_recording,test
+odia_itw_005,Odia,In the wild,multi_recording,dev
+odia_itw_006,Odia,In the wild,multi_recording,test
+odia_itw_007,Odia,In the wild,multi_recording,dev
+odia_itw_008,Odia,In the wild,multi_recording,test
+odia_itw_009,Odia,In the wild,multi_recording,test
+odia_itw_010,Odia,In the wild,multi_recording,test
+odia_itw_011,Odia,In the wild,multi_recording,test
+odia_itw_012,Odia,In the wild,multi_recording,test
+odia_itw_013,Odia,In the wild,multi_recording,test
+odia_itw_014,Odia,In the wild,multi_recording,test
+odia_itw_015,Odia,In the wild,multi_recording,test
+odia_itw_016,Odia,In the wild,multi_recording,dev
+odia_itw_017,Odia,In the wild,multi_recording,test
+odia_itw_018,Odia,In the wild,multi_recording,test
+odia_nf_001,Odia,Near field,multi_recording,dev
+odia_nf_002,Odia,Near field,multi_recording,test
+punjabi_ff_001,Punjabi,Far field,multi_recording,dev
+punjabi_ff_002,Punjabi,Far field,multi_recording,dev
+punjabi_ff_003,Punjabi,Far field,multi_recording,test
+punjabi_ff_004,Punjabi,Far field,multi_recording,test
+punjabi_ff_005,Punjabi,Far field,multi_recording,dev
+punjabi_ff_006,Punjabi,Far field,multi_recording,test
+punjabi_ff_007,Punjabi,Far field,multi_recording,dev
+punjabi_ff_008,Punjabi,Far field,multi_recording,test
+punjabi_ff_009,Punjabi,Far field,multi_recording,test
+punjabi_ff_010,Punjabi,Far field,multi_recording,test
+punjabi_ff_011,Punjabi,Far field,multi_recording,test
+punjabi_ff_012,Punjabi,Far field,multi_recording,test
+punjabi_ff_013,Punjabi,Far field,multi_recording,test
+punjabi_ff_014,Punjabi,Far field,multi_recording,test
+punjabi_ff_015,Punjabi,Far field,multi_recording,test
+punjabi_ff_016,Punjabi,Far field,multi_recording,test
+punjabi_ff_017,Punjabi,Far field,multi_recording,test
+punjabi_ff_018,Punjabi,Far field,multi_recording,test
+punjabi_ff_019,Punjabi,Far field,multi_recording,dev
+punjabi_ff_020,Punjabi,Far field,multi_recording,dev
+punjabi_ff_021,Punjabi,Far field,multi_recording,test
+punjabi_ff_022,Punjabi,Far field,multi_recording,dev
+punjabi_ff_023,Punjabi,Far field,multi_recording,test
+punjabi_itw_001,Punjabi,In the wild,multi_recording,dev
+punjabi_itw_002,Punjabi,In the wild,multi_recording,dev
+punjabi_itw_003,Punjabi,In the wild,multi_recording,dev
+punjabi_itw_004,Punjabi,In the wild,multi_recording,test
+punjabi_itw_005,Punjabi,In the wild,multi_recording,test
+punjabi_itw_006,Punjabi,In the wild,multi_recording,test
+punjabi_itw_007,Punjabi,In the wild,multi_recording,test
+punjabi_itw_008,Punjabi,In the wild,multi_recording,test
+punjabi_itw_009,Punjabi,In the wild,multi_recording,test
+punjabi_itw_010,Punjabi,In the wild,multi_recording,test
+punjabi_itw_011,Punjabi,In the wild,multi_recording,test
+punjabi_itw_012,Punjabi,In the wild,multi_recording,test
+punjabi_itw_013,Punjabi,In the wild,multi_recording,dev
+punjabi_itw_014,Punjabi,In the wild,multi_recording,test
+punjabi_itw_015,Punjabi,In the wild,multi_recording,test
+punjabi_itw_016,Punjabi,In the wild,multi_recording,test
+punjabi_itw_017,Punjabi,In the wild,multi_recording,test
+punjabi_itw_018,Punjabi,In the wild,multi_recording,dev
+punjabi_itw_019,Punjabi,In the wild,multi_recording,test
+punjabi_itw_020,Punjabi,In the wild,multi_recording,dev
+punjabi_nf_001,Punjabi,Near field,multi_recording,test
+punjabi_nf_002,Punjabi,Near field,multi_recording,test
+punjabi_nf_003,Punjabi,Near field,multi_recording,dev
+punjabi_nf_004,Punjabi,Near field,multi_recording,test
+punjabi_nf_005,Punjabi,Near field,multi_recording,dev
+punjabi_nf_006,Punjabi,Near field,multi_recording,dev
+punjabi_nf_007,Punjabi,Near field,multi_recording,test
+punjabi_nf_008,Punjabi,Near field,multi_recording,test
+punjabi_nf_009,Punjabi,Near field,multi_recording,test
+punjabi_nf_010,Punjabi,Near field,multi_recording,test
+punjabi_nf_011,Punjabi,Near field,multi_recording,dev
+punjabi_nf_012,Punjabi,Near field,multi_recording,test
+punjabi_nf_013,Punjabi,Near field,multi_recording,test
+punjabi_nf_014,Punjabi,Near field,multi_recording,test
+punjabi_nf_015,Punjabi,Near field,multi_recording,dev
+punjabi_nf_016,Punjabi,Near field,multi_recording,dev
+punjabi_nf_017,Punjabi,Near field,multi_recording,test
+punjabi_nf_018,Punjabi,Near field,multi_recording,test
+punjabi_nf_019,Punjabi,Near field,multi_recording,test
+punjabi_nf_020,Punjabi,Near field,multi_recording,test
+punjabi_nf_021,Punjabi,Near field,multi_recording,test
+punjabi_nf_022,Punjabi,Near field,multi_recording,dev
+punjabi_nf_023,Punjabi,Near field,multi_recording,test
+sanskrit_nf_001,Sanskrit,Near field,two_recording,test
+sanskrit_nf_002,Sanskrit,Near field,two_recording,dev
+santali_nf_001,Santali,Near field,two_recording,test
+santali_nf_002,Santali,Near field,two_recording,dev
+sindhi_nf_001,Sindhi,Near field,two_recording,dev
+sindhi_nf_002,Sindhi,Near field,two_recording,test
+tamil_ff_001,Tamil,Far field,multi_recording,test
+tamil_ff_002,Tamil,Far field,multi_recording,test
+tamil_ff_003,Tamil,Far field,multi_recording,dev
+tamil_ff_004,Tamil,Far field,multi_recording,test
+tamil_ff_005,Tamil,Far field,multi_recording,test
+tamil_ff_006,Tamil,Far field,multi_recording,test
+tamil_ff_007,Tamil,Far field,multi_recording,dev
+tamil_ff_008,Tamil,Far field,multi_recording,dev
+tamil_ff_009,Tamil,Far field,multi_recording,test
+tamil_ff_010,Tamil,Far field,multi_recording,dev
+tamil_ff_011,Tamil,Far field,multi_recording,test
+tamil_ff_012,Tamil,Far field,multi_recording,test
+tamil_ff_013,Tamil,Far field,multi_recording,test
+tamil_ff_014,Tamil,Far field,multi_recording,dev
+tamil_ff_015,Tamil,Far field,multi_recording,test
+tamil_ff_016,Tamil,Far field,multi_recording,test
+tamil_ff_017,Tamil,Far field,multi_recording,test
+tamil_ff_018,Tamil,Far field,multi_recording,dev
+tamil_ff_019,Tamil,Far field,multi_recording,test
+tamil_ff_020,Tamil,Far field,multi_recording,test
+tamil_itw_001,Tamil,In the wild,multi_recording,test
+tamil_itw_002,Tamil,In the wild,multi_recording,test
+tamil_itw_003,Tamil,In the wild,multi_recording,dev
+tamil_itw_004,Tamil,In the wild,multi_recording,dev
+tamil_itw_005,Tamil,In the wild,multi_recording,test
+tamil_itw_006,Tamil,In the wild,multi_recording,test
+tamil_itw_007,Tamil,In the wild,multi_recording,test
+tamil_itw_008,Tamil,In the wild,multi_recording,test
+tamil_itw_009,Tamil,In the wild,multi_recording,test
+tamil_itw_010,Tamil,In the wild,multi_recording,test
+tamil_itw_011,Tamil,In the wild,multi_recording,dev
+tamil_itw_012,Tamil,In the wild,multi_recording,test
+tamil_itw_013,Tamil,In the wild,multi_recording,test
+tamil_itw_014,Tamil,In the wild,multi_recording,test
+tamil_itw_015,Tamil,In the wild,multi_recording,test
+tamil_itw_016,Tamil,In the wild,multi_recording,test
+tamil_itw_017,Tamil,In the wild,multi_recording,test
+tamil_itw_018,Tamil,In the wild,multi_recording,dev
+tamil_itw_019,Tamil,In the wild,multi_recording,dev
+tamil_itw_020,Tamil,In the wild,multi_recording,test
+tamil_itw_021,Tamil,In the wild,multi_recording,dev
+tamil_nf_001,Tamil,Near field,multi_recording,test
+tamil_nf_002,Tamil,Near field,multi_recording,dev
+tamil_nf_003,Tamil,Near field,multi_recording,test
+tamil_nf_004,Tamil,Near field,multi_recording,dev
+tamil_nf_005,Tamil,Near field,multi_recording,test
+tamil_nf_006,Tamil,Near field,multi_recording,test
+tamil_nf_007,Tamil,Near field,multi_recording,test
+tamil_nf_008,Tamil,Near field,multi_recording,test
+tamil_nf_009,Tamil,Near field,multi_recording,test
+tamil_nf_010,Tamil,Near field,multi_recording,test
+tamil_nf_011,Tamil,Near field,multi_recording,dev
+tamil_nf_012,Tamil,Near field,multi_recording,test
+tamil_nf_013,Tamil,Near field,multi_recording,test
+tamil_nf_014,Tamil,Near field,multi_recording,dev
+tamil_nf_015,Tamil,Near field,multi_recording,test
+tamil_nf_016,Tamil,Near field,multi_recording,test
+tamil_nf_017,Tamil,Near field,multi_recording,dev
+tamil_nf_018,Tamil,Near field,multi_recording,test
+tamil_nf_019,Tamil,Near field,multi_recording,dev
+tamil_nf_020,Tamil,Near field,multi_recording,dev
+tamil_nf_021,Tamil,Near field,multi_recording,test
+tamil_nf_022,Tamil,Near field,multi_recording,test
+tamil_nf_023,Tamil,Near field,multi_recording,test
+telugu_ff_001,Telugu,Far field,multi_recording,dev
+telugu_ff_002,Telugu,Far field,multi_recording,test
+telugu_ff_003,Telugu,Far field,multi_recording,test
+telugu_ff_004,Telugu,Far field,multi_recording,dev
+telugu_ff_005,Telugu,Far field,multi_recording,dev
+telugu_ff_006,Telugu,Far field,multi_recording,test
+telugu_ff_007,Telugu,Far field,multi_recording,dev
+telugu_ff_008,Telugu,Far field,multi_recording,dev
+telugu_ff_009,Telugu,Far field,multi_recording,test
+telugu_ff_010,Telugu,Far field,multi_recording,test
+telugu_ff_011,Telugu,Far field,multi_recording,test
+telugu_ff_012,Telugu,Far field,multi_recording,dev
+telugu_ff_013,Telugu,Far field,multi_recording,test
+telugu_ff_014,Telugu,Far field,multi_recording,test
+telugu_ff_015,Telugu,Far field,multi_recording,test
+telugu_ff_016,Telugu,Far field,multi_recording,test
+telugu_ff_017,Telugu,Far field,multi_recording,test
+telugu_ff_018,Telugu,Far field,multi_recording,test
+telugu_ff_019,Telugu,Far field,multi_recording,test
+telugu_ff_020,Telugu,Far field,multi_recording,dev
+telugu_ff_021,Telugu,Far field,multi_recording,test
+telugu_ff_022,Telugu,Far field,multi_recording,test
+telugu_itw_001,Telugu,In the wild,multi_recording,test
+telugu_itw_002,Telugu,In the wild,multi_recording,test
+telugu_itw_003,Telugu,In the wild,multi_recording,test
+telugu_itw_004,Telugu,In the wild,multi_recording,dev
+telugu_itw_005,Telugu,In the wild,multi_recording,test
+telugu_itw_006,Telugu,In the wild,multi_recording,test
+telugu_itw_007,Telugu,In the wild,multi_recording,dev
+telugu_itw_008,Telugu,In the wild,multi_recording,test
+telugu_itw_009,Telugu,In the wild,multi_recording,dev
+telugu_itw_010,Telugu,In the wild,multi_recording,test
+telugu_itw_011,Telugu,In the wild,multi_recording,test
+telugu_itw_012,Telugu,In the wild,multi_recording,test
+telugu_itw_013,Telugu,In the wild,multi_recording,dev
+telugu_itw_014,Telugu,In the wild,multi_recording,dev
+telugu_itw_015,Telugu,In the wild,multi_recording,test
+telugu_itw_016,Telugu,In the wild,multi_recording,test
+telugu_itw_017,Telugu,In the wild,multi_recording,test
+telugu_itw_018,Telugu,In the wild,multi_recording,test
+telugu_nf_001,Telugu,Near field,multi_recording,test
+telugu_nf_002,Telugu,Near field,multi_recording,test
+telugu_nf_003,Telugu,Near field,multi_recording,dev
+telugu_nf_004,Telugu,Near field,multi_recording,test
+telugu_nf_005,Telugu,Near field,multi_recording,test
+telugu_nf_006,Telugu,Near field,multi_recording,dev
+telugu_nf_007,Telugu,Near field,multi_recording,test
+telugu_nf_008,Telugu,Near field,multi_recording,dev
+telugu_nf_009,Telugu,Near field,multi_recording,test
+telugu_nf_010,Telugu,Near field,multi_recording,dev
+telugu_nf_011,Telugu,Near field,multi_recording,test
+telugu_nf_012,Telugu,Near field,multi_recording,test
+telugu_nf_013,Telugu,Near field,multi_recording,test
+telugu_nf_014,Telugu,Near field,multi_recording,dev
+telugu_nf_015,Telugu,Near field,multi_recording,test
+telugu_nf_016,Telugu,Near field,multi_recording,test
+telugu_nf_017,Telugu,Near field,multi_recording,test
+telugu_nf_018,Telugu,Near field,multi_recording,test
+telugu_nf_019,Telugu,Near field,multi_recording,test
+telugu_nf_020,Telugu,Near field,multi_recording,test
+telugu_nf_021,Telugu,Near field,multi_recording,dev
+telugu_nf_022,Telugu,Near field,multi_recording,dev
+urdu_nf_001,Urdu,Near field,two_recording,test
+urdu_nf_002,Urdu,Near field,two_recording,dev

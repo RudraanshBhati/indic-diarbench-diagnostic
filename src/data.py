@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
@@ -82,3 +83,63 @@ def load_language_audio(language: str, split: str = "test"):
     from datasets import load_dataset
 
     return load_dataset(HF_DATASET, language, split=split)
+
+
+# --------------------------------------------------------------------------- #
+# Stage 1 audio access
+# --------------------------------------------------------------------------- #
+
+# Verified against the corpus, not assumed: every blob is a WAV header plus
+# PCM_16 at 16 kHz mono, and its frame count matches `duration_seconds` exactly.
+EXPECTED_SR = 16000
+
+
+def decode_audio(blob: bytes) -> tuple[np.ndarray, int]:
+    """Decode one embedded WAV blob to mono float32.
+
+    Returns ``(samples, sample_rate)``. Resamples only if the corpus ever
+    departs from 16 kHz, which it does not today — the branch is a guard, not a
+    routine code path.
+    """
+    import io
+
+    import soundfile as sf
+
+    wav, sr = sf.read(io.BytesIO(blob), dtype="float32", always_2d=True)
+    wav = wav.mean(axis=1)  # mono; the corpus ships single-channel downmixes
+
+    if sr != EXPECTED_SR:
+        import librosa
+
+        wav = librosa.resample(wav, orig_sr=sr, target_sr=EXPECTED_SR)
+        sr = EXPECTED_SR
+    return np.ascontiguousarray(wav), sr
+
+
+def iter_clips(language: str, *, sample_ids: set[str] | None = None,
+               limit: int | None = None, with_audio: bool = True):
+    """Yield clips for one language, one row group at a time.
+
+    Streams by row group so a 1.4 GB config never lands in memory whole. Pass
+    ``sample_ids`` to restrict the yield — that is how the runner resumes without
+    re-decoding clips it has already processed.
+    """
+    path = local_path(language)
+    if path is None:
+        raise FileNotFoundError(
+            f"{language} parquet not in the HF cache. Run scripts/download_dataset.py"
+        )
+
+    columns = list(META_COLUMNS) + (["audio"] if with_audio else [])
+    pf = pq.ParquetFile(path)
+    n = 0
+    for rg in range(pf.metadata.num_row_groups):
+        for rec in pf.read_row_group(rg, columns=columns).to_pylist():
+            if sample_ids is not None and rec["sample_id"] not in sample_ids:
+                continue
+            if limit is not None and n >= limit:
+                return
+            if with_audio:
+                rec["waveform"], rec["sample_rate"] = decode_audio(rec.pop("audio")["bytes"])
+            n += 1
+            yield rec

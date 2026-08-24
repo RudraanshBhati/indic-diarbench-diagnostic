@@ -56,6 +56,28 @@ ASR_CORRECT_TAU_SWEEP = [0.10, 0.20, 0.30, 0.50]
 OVERLAP_GATE_ABS_TOL_PP = 3.0   # percentage points, per language
 OVERLAP_GATE_CORPUS_TOL_PP = 1.5  # tighter for the corpus-level aggregate
 
+# --- Stage 0 gate, part 2: the benchmark paper's §5 near-field figures ---
+# Their §5 quotes overlap % and "speakers per recording" for five languages, and
+# states in-the-wild has the lowest overlap. These are a second, independent
+# check on parsing: they exercise the speaker field and the condition labels,
+# which the overlap gate does not touch.
+#
+# Two things this measurement settled (see docs/paper_reconciliation.md):
+#   - §5 reports NEAR-FIELD only, which is why Telugu appears there as 24.7%
+#     overlap but as 20.4% in their Table 2.
+#   - their "speakers per recording" is per CLIP — our per-clip means match all
+#     five to within 0.05, while per-source-recording means do not.
+PAPER5_NEARFIELD = {
+    # language: (overlap %, speakers per clip, Sarvam DER %)
+    "Telugu":   (24.7, 4.5, 27.7),
+    "Maithili": (24.7, 4.7, 22.7),
+    "Dogri":    (24.2, 5.3, 23.2),
+    "Santali":  (6.5, 4.2, 9.7),
+    "Urdu":     (12.5, 3.8, 12.8),
+}
+PAPER5_ITW_OVERLAP_PCT = 6.5
+SPEAKERS_PER_CLIP_TOL = 0.3
+
 # Unicode ranges per script. Used for code-mixing detection (§3.6).
 SCRIPT_RANGES: dict[str, list[tuple[int, int]]] = {
     "Devanagari": [(0x0900, 0x097F), (0xA8E0, 0xA8FF)],
@@ -71,6 +93,17 @@ SCRIPT_RANGES: dict[str, list[tuple[int, int]]] = {
     "OlChiki": [(0x1C50, 0x1C7F)],
     "MeeteiMayek": [(0xABC0, 0xABFF), (0xAAE0, 0xAAFF)],
     "Latin": [(0x0041, 0x005A), (0x0061, 0x007A), (0x00C0, 0x024F)],
+}
+
+# IndicConformer's language codes (§3.7). Taken from the model card's supported
+# list, which covers exactly the 22 scheduled languages this corpus uses.
+INDICCONFORMER_LANG = {
+    "Assamese": "as", "Bengali": "bn", "Bodo": "brx", "Dogri": "doi",
+    "Gujarati": "gu", "Hindi": "hi", "Kannada": "kn", "Kashmiri": "ks",
+    "Konkani": "kok", "Maithili": "mai", "Malayalam": "ml", "Manipuri": "mni",
+    "Marathi": "mr", "Nepali": "ne", "Odia": "or", "Punjabi": "pa",
+    "Sanskrit": "sa", "Santali": "sat", "Sindhi": "sd", "Tamil": "ta",
+    "Telugu": "te", "Urdu": "ur",
 }
 
 # Expected native script per language — used to sanity-check script detection.
