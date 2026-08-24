@@ -8,6 +8,73 @@ Read this fully before writing any code.
 
 **The novelty is the framework (§4), not a new recognition architecture.** The baseline stays frozen across all analyses. Never "improve the model" to make numbers look better — that destroys the study.
 
+## STATUS — read this first (updated 2026-08-24)
+
+**Stage 0: COMPLETE, both gates pass.** **Stage 1: RUNNING.**
+
+Branch `stage1-inference`, last commit `028f892`. Stage 1 inference was launched
+2026-08-24 ~19:54 with:
+
+```powershell
+$env:PYTHONUTF8="1"; uv run python scripts/run_inference.py --system baseline --all && uv run python scripts/run_inference.py --system oracle_diar --all && uv run python scripts/score_stage1.py --system baseline && uv run python scripts/score_stage1.py --system oracle_diar --out data/clip_scores_oracle.parquet
+```
+
+`baseline` ≈6 h, then `oracle_diar` ≈4 h, then both scoring passes. **Re-running
+that same command resumes** — every clip already on disk is skipped. Check what
+remains without touching the GPU: add `--dry-run`.
+
+Health check at 11% (107 clips / 52 recordings / 2 languages / 11.4 h):
+`DER 23.45 = miss 9.86 + FA 2.83 + conf 10.75`, `WER 49.89 cpWER 57.54 WDER 14.07`,
+invariant holds on every clip. Note **confusion > miss here**, the reverse of the
+Kashmiri dev sample — RQ2 is genuinely open, do not prejudge it.
+
+### What is done
+
+- Stage 0 audit + both gates (`src/corpus_stats.py`) — `data/clip_meta.parquet`.
+- Metrics (`src/score.py`): DER+components, WER, **CER**, cpWER, **DI-cpWER**,
+  WDER (+ `wder_benchmark`). 87 tests pass.
+- Systems (`src/asr_diarize.py`): `BaselineCascade`, `OracleDiarizationCascade`.
+- Harness: `scripts/run_inference.py` (shard checkpointing, resume, OOM retry,
+  per-clip failure isolation, progress bar), `scripts/score_stage1.py`.
+- `data/splits.csv` — dev/test fixed BEFORE results, grouped by `recording_id`.
+- Scoring chain validated against Sarvam's API (see the WDER section below).
+- Utilities: `scripts/export_clip.py` (audio + ref/hyp on one timeline, for §7),
+  `scripts/compare_decoders.py`, `scripts/make_splits.py`,
+  `scripts/validate_with_sarvam.py`.
+
+### What is next, in order
+
+1. **`src/align.py`** — Stage 2 segment alignment + E1–E4 taxonomy. CPU-only, can
+   be written while inference runs. **The methodological heart of the paper.**
+   Obey the five decisions in "Methodological decisions" item 2 below.
+2. **`src/stats.py`** — Stage 3: correlations, the DER→WER vs DER→WDER contrast,
+   mixed-effects with random intercept for `recording_id`, bootstrap CIs.
+3. **`src/figures.py`** — none of the docx's 9 figures exist yet.
+4. **§2 Related Work + §2.6 gap table, and the §4.1 schematic** — no work item
+   exists for either; they are pure writing/drawing.
+
+### Open items (none block the run)
+
+- **Second validation language** (Tamil or Bengali, ~₹34 of ~₹66 credits left)
+  to confirm the WDER-definition finding is not Hindi-specific. Needed before
+  making that claim in print.
+- **NeMo Sortformer** gate-calibration system is still unbuilt, so the Stage 1
+  gate is a range check. The Sarvam validation substitutes for it in practice.
+- **WhisperX** robustness system (Stage 5). Install via `--extra whisperx` in a
+  SEPARATE env — see the environment warnings.
+
+### Environment gotchas that will bite you
+
+- Always `$env:PYTHONUTF8="1"` on Windows.
+- Sync with **both** extras: `uv sync --extra gpu --extra validate`. Running
+  `--extra validate` alone **uninstalls torch/pyannote**.
+- Never install `faster-whisper` into this env: it pulls plain `onnxruntime`,
+  which shadows `onnxruntime-gpu` and silently drops IndicConformer to CPU. If
+  `ort.get_available_providers()` lacks `CUDAExecutionProvider`, that is why —
+  fix with `uv pip install --reinstall onnxruntime-gpu`.
+- `meeteval` needs `$env:CL="/std:c++20 /EHsc"` to build.
+- meeteval's "Assuming sort=False because timestamps are missing" is benign.
+
 ## Deferred work — do not build now
 
 `docs/deferred_downstream_study.md` holds an earlier spec for an LLM-downstream study (ASR errors → summarization/QA/action-item failures). It is **deferred, not cancelled** — we may return to it as an application-facing extension once the diagnostic paper lands. Two notes for whoever resumes it:
