@@ -69,6 +69,50 @@ The size of the bias is measurable and worth measuring: our §6.8 code-mixing
 analysis already partitions clips by CMI, so the gap between our cpWER and theirs
 should widen with CMI if this explanation is right.
 
+## Their WDER is not El Shafey's WDER — measured
+
+We ran **Sarvam's own API** (`saaras:v4`, batch, `with_diarization=True`, no
+`num_speakers`) over 20 Hindi clips from 11 recordings (0.75 h) and scored the
+output with our pipeline. Job id `20260824_b5f50c07…`.
+
+| Metric | Ours | Sarvam published (Fig 2, Hindi) |
+|---|---|---|
+| cpWER | **30.31** | **31** |
+| WDER (El Shafey) | **4.26** | 39 |
+| WDER (variant `WER + wrong/N_ref`) | **31.78** | 39 |
+
+**cpWER reproduces to within 0.7 points.** That validates the parts of the chain
+that were unverified: reference RTTM construction from `annotated_transcript`,
+text normalization, the global speaker permutation, and meeteval's cpWER. DER was
+already cross-validated against `spy-der` independently.
+
+**Their WDER is a different metric from the one they cite.** Two independent
+arguments:
+
+1. *Arithmetic.* Their Table 3 gives Sarvam **5.9% speaker confusion** (share of
+   speech time on the wrong speaker). Under El Shafey's
+   `(S_IS + C_IS) / (S + C)`, it is impossible for 39% of correctly-recognised
+   words to be misattributed when only ~6% of speech time is.
+2. *Measurement.* On identical audio, El Shafey gives 4.26 and the variant
+   `WER + (C_IS + S_IS)/N_ref` gives 31.78. The residual to 39 is accounted for
+   by our sample being easier than full Hindi — 3.07% measured speaker confusion
+   against their 5.9%, and 12.3% overlap against Hindi's 15.8%.
+
+**What we do about it.** `score.py` computes both: `wder` (El Shafey) and
+`wder_benchmark` (their variant).
+
+- **`wder` stays primary.** It is the definition the paper cites as [18], and
+  more importantly it is the only one that isolates *attribution* failure from
+  *recognition* failure — which is the whole of RQ2. The variant is dominated by
+  WER (28.27 of its 31.78 here), so regressing it on DER components would largely
+  re-measure recognition error.
+- **`wder_benchmark` is reported only where we compare against their table**,
+  with the discrepancy stated.
+
+This must be said explicitly in §5.4 and §8.4. Anyone comparing our WDER to
+theirs without it will conclude our system is ~9x better at attribution, when the
+two numbers are measuring different things.
+
 ## Additional published reference points
 
 Beyond Table 3 (already in CLAUDE.md), the paper publishes:

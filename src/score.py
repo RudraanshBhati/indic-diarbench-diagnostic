@@ -296,7 +296,37 @@ def word_diarization_error_rate(
         n_correct_wrong_spk=n_c_is,
         n_sub_wrong_spk=n_s_is,
         n_scored=scored,
+        n_ref_words_wder=len(ref_tokens),
     )
+
+
+def wder_benchmark_variant(wder: dict, wer: dict) -> float:
+    """The WDER the benchmark paper actually reports — NOT El Shafey's.
+
+    Measured, not guessed. Scoring Sarvam's own API output for Hindi with our
+    pipeline gave cpWER 30.31 against their published 31 — so the reference,
+    normalization and permutation are right — while El Shafey's WDER gave 4.26
+    against their published 39. The variant
+
+        WER + (C_IS + S_IS) / N_ref
+
+    gave 31.78, and the residual is explained by our sample being easier than
+    full Hindi (3.07% speaker confusion vs their published 5.9%).
+
+    Their own figures rule out El Shafey arithmetically: a system with 5.9%
+    speaker confusion cannot have 39% of its correctly-recognised words on the
+    wrong speaker.
+
+    Reported only for comparability with their table. It is a poor metric for
+    this study — it is dominated by WER (here 28.27 of 31.78), so regressing it
+    on DER components would largely re-measure recognition error, when the whole
+    question is whether *attribution* failure propagates separately.
+    """
+    n_ref = wder.get("n_ref_words_wder") or wer.get("n_ref_words") or 0
+    if not n_ref:
+        return float(wer.get("wer", 0.0))
+    wrong = (wder.get("n_correct_wrong_spk") or 0) + (wder.get("n_sub_wrong_spk") or 0)
+    return float(wer.get("wer", 0.0)) + wrong / n_ref
 
 
 # --------------------------------------------------------------------------- #
@@ -325,6 +355,8 @@ class ClipScores:
                     "di_cpwer", "di_cp_errors", "di_cp_length", "diar_cost"):
             out[key] = self.cpwer.get(key)
         out["wder"] = self.wder.get("wder")
+        # The benchmark's own variant, for comparing against their table only.
+        out["wder_benchmark"] = wder_benchmark_variant(self.wder, self.wer)
         out["n_scored_words"] = self.wder.get("n_scored")
         out["n_wrong_spk_words"] = (
             (self.wder.get("n_correct_wrong_spk") or 0)

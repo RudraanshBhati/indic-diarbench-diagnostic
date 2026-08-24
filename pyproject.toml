@@ -53,9 +53,18 @@ gpu = [
     "torchaudio>=2.7,<2.9",
     "onnxruntime-gpu>=1.20",
     "transformers>=4.45,<5",
-    "faster-whisper>=1.0",
     "pyannote.audio>=3.3,<4",
     "accelerate>=1.0",
+]
+# WhisperX robustness system (Stage 5) — deliberately NOT in `gpu`.
+#
+# faster-whisper depends on plain `onnxruntime`, which installs into the same
+# module path as `onnxruntime-gpu` and shadows it depending on install order.
+# When that happens IndicConformer silently falls back to CPUExecutionProvider
+# and Stage 1 inference goes from hours to days with no error. Keep the two
+# apart; install this only when actually running WhisperX, in its own env.
+whisperx = [
+    "faster-whisper>=1.0",
 ]
 # Independent re-implementations, used only to cross-check our scorers against a
 # second opinion (scripts/crosscheck_metrics.py). Kept out of the core so the

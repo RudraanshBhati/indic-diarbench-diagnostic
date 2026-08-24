@@ -43,7 +43,7 @@ import pyarrow.parquet as pq  # noqa: E402
 
 from constants import DATA_DIR  # noqa: E402
 from data import iter_clips  # noqa: E402
-from env import load_env  # noqa: E402
+from env import get_sarvam_key, load_env  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_inference import SCHEMA  # noqa: E402  — one hypothesis schema, shared
@@ -74,26 +74,75 @@ SARVAM_LANG = {
 }
 
 
-def pick_clips(language: str, budget_hours: float) -> list[dict]:
-    """Whole recordings, largest first, until the audio budget is spent.
+#: Clips longer than this are excluded from the validation sample. They are
+#: unrepresentative (corpus median is 201 s), they eat the whole budget in one
+#: file, and a single clip cannot estimate a per-language error rate.
+MAX_VALIDATION_CLIP_SEC = 600.0
 
-    Whole recordings rather than scattered clips: clips of one recording share
-    speakers and channel, so a random clip sample would give a falsely narrow
-    picture of the language.
+
+SAMPLE_SEED = 20260824
+
+#: No single recording may supply more than this many clips. Recording sizes are
+#: extremely uneven (hindi_nf_001 alone has 21 clips of ~192 s), so uncapped
+#: sampling hands one conversation two thirds of the sample — the same
+#: non-independence this study corrects for elsewhere.
+#:
+#: 10 is a compromise, chosen by measuring the alternatives. Hindi's clips are
+#: bimodal: excluding the very long ones leaves mostly 60 s single-clip
+#: recordings, so a tight cap yields an unrepresentatively EASY sample
+#: (cap 3 -> 6.2% overlap against a 15.8% corpus). Cap 10 gives 27 clips over 18
+#: recordings at 12.4% overlap — still easier than the corpus, which must be
+#: stated when comparing against the published cell.
+MAX_CLIPS_PER_RECORDING = 10
+
+
+def pick_clips(language: str, budget_hours: float) -> list[str]:
+    """A representative sample of whole recordings, drawn at random.
+
+    Whole recordings rather than scattered clips, because clips of one recording
+    share speakers and channel — a scattered sample would look more diverse than
+    it truly is.
+
+    **Random order matters.** Both obvious orderings bias the sample, and both
+    were tried: largest-first spent an entire 1 h budget on `hindi_051` alone
+    (one far-field hour, 9 speakers); smallest-first returned 33 clips with a
+    60 s median, 2 speakers and 7.2% overlap against a Hindi corpus of 200 s and
+    16.6% overlap — i.e. a systematically *easy* sample that would have flattered
+    our numbers against the published cell. A seeded shuffle is unbiased and
+    reproducible.
+
+    Clips over MAX_VALIDATION_CLIP_SEC are still excluded: one of them consumes
+    the whole budget, and the point is many clips, not many minutes.
     """
-    meta = pd.read_parquet(DATA_DIR / "clip_meta.parquet")
-    g = meta[meta.language == language]
-    order = g.groupby("recording_id").duration_seconds.sum().sort_values(ascending=False)
+    import numpy as np
 
+    meta = pd.read_parquet(DATA_DIR / "clip_meta.parquet")
+    g = meta[(meta.language == language)
+             & (meta.duration_seconds <= MAX_VALIDATION_CLIP_SEC)]
+    if g.empty:
+        return []
+
+    by_rec = g.groupby("recording_id").duration_seconds.sum()
+    order = np.sort(by_rec.index.to_numpy())          # deterministic starting point
+    np.random.default_rng(SAMPLE_SEED).shuffle(order)  # then a seeded shuffle
+
+    # Take recordings in shuffled order, but at most MAX_CLIPS_PER_RECORDING from
+    # each. Recording sizes are wildly uneven — `hindi_nf_001` holds 21 clips and
+    # 4,029 s — so taking whole recordings hands one conversation two thirds of
+    # the sample, which is the same non-independence this study corrects for
+    # elsewhere. Capping keeps the sample spread across many conversations.
+    #
+    # Skipping recordings that "don't fit" and continuing is NOT the answer: once
+    # the remaining budget is small only short recordings pass, which produced a
+    # 60 s median against a 200 s corpus.
     budget, chosen = budget_hours * 3600, []
-    for rec_id in order.index:
-        clips = g[g.recording_id == rec_id]
-        if clips.duration_seconds.sum() > budget:
-            continue
-        chosen += clips.sample_id.tolist()
-        budget -= clips.duration_seconds.sum()
-        if budget <= 60:
+    for rec_id in order:
+        if budget <= 0:
             break
+        clips = g[g.recording_id == rec_id].sort_values("sample_id")
+        take = clips.head(MAX_CLIPS_PER_RECORDING)
+        chosen += take.sample_id.tolist()
+        budget -= float(take.duration_seconds.sum())
     return chosen
 
 
@@ -111,11 +160,18 @@ def export_audio(language: str, sample_ids: set[str]) -> dict[str, Path]:
     return paths
 
 
-def submit(paths: dict[str, Path], language: str, out_dir: Path, model: str) -> Path:
-    """Run one Sarvam batch job. `num_speakers` is deliberately NOT passed."""
+def submit(paths: dict[str, Path], language: str, out_dir: Path, model: str,
+           timeout: float) -> Path:
+    """Run one Sarvam batch job. `num_speakers` is deliberately NOT passed.
+
+    The job id is written to disk the moment it exists. Credits are spent
+    server-side whether or not our process survives the wait, so losing the
+    handle to a finished job means paying twice — which is what nearly happened
+    on the first run, when the SDK's 10-minute default expired.
+    """
     from sarvamai import SarvamAI
 
-    client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
+    client = SarvamAI(api_subscription_key=get_sarvam_key(required=True))
     job = client.speech_to_text_job.create_job(
         model=model,
         mode="transcribe",
@@ -125,10 +181,25 @@ def submit(paths: dict[str, Path], language: str, out_dir: Path, model: str) -> 
         # information none of the benchmarked systems had, and supplying it would
         # flatter exactly the speaker-confusion component under study.
     )
+
+    job_id = getattr(job, "job_id", None) or getattr(job, "id", None)
+    record = WORK / language / "job.json"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps({
+        "job_id": job_id, "model": model, "language": language,
+        "n_files": len(paths), "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }, indent=2))
+    print(f"  job_id {job_id}  (saved to {record})")
+
     job.upload_files(file_paths=[str(p) for p in paths.values()])
     job.start()
-    print(f"  job started, polling (up to 2 h of audio per file, 20 files per job)")
-    job.wait_until_complete()
+    print(f"  {len(paths)} files uploaded, polling (timeout {timeout/60:.0f} min)…")
+
+    try:
+        job.wait_until_complete(timeout=timeout)
+    except TypeError:
+        job.wait_until_complete()  # older SDKs take no arguments
+
     out_dir.mkdir(parents=True, exist_ok=True)
     job.download_outputs(output_dir=str(out_dir))
     return out_dir
@@ -165,13 +236,15 @@ def main() -> int:
     ap.add_argument("--budget-hours", type=float, default=2.0,
                     help="audio to send; Sarvam bills Rs 45/hour with diarization")
     ap.add_argument("--model", default="saaras:v3")
+    ap.add_argument("--timeout", type=float, default=3600.0,
+                    help="seconds to wait for the batch job (SDK default is only 600)")
     ap.add_argument("--skip-api", action="store_true",
                     help="reuse already-downloaded outputs and just rebuild the parquet")
     args = ap.parse_args()
 
     load_env()
-    if not args.skip_api and not os.environ.get("SARVAM_API_KEY"):
-        print("SARVAM_API_KEY not set. Add it to .env — https://dashboard.sarvam.ai/")
+    if not args.skip_api and not get_sarvam_key():
+        print("No Sarvam API key in .env — https://dashboard.sarvam.ai/")
         return 2
 
     lang = args.language
@@ -181,6 +254,7 @@ def main() -> int:
         return 1
 
     meta = pd.read_parquet(DATA_DIR / "clip_meta.parquet")
+    lang_meta = meta[meta.language == lang]
     sel = meta[meta.sample_id.isin(sample_ids)]
     hours = sel.duration_seconds.sum() / 3600
     print(f"{lang}: {len(sample_ids)} clips from {sel.recording_id.nunique()} recordings, "
@@ -191,14 +265,19 @@ def main() -> int:
         paths = export_audio(lang, set(sample_ids))
         print(f"  exported {len(paths)} wav files to {WORK / lang}")
         t0 = time.time()
-        submit(paths, lang, out_dir, args.model)
+        submit(paths, lang, out_dir, args.model, args.timeout)
         print(f"  completed in {(time.time()-t0)/60:.1f} min")
 
     rows = []
     for f in sorted(out_dir.glob("*.json")):
-        sid = f.stem
-        row = sel[sel.sample_id == sid]
+        # Sarvam names outputs after the uploaded file, so `hindi_051.wav.json`
+        # stems to `hindi_051.wav` — strip every suffix to recover the sample_id.
+        sid = f.name.split(".")[0]
+        # Resolve against the whole language, not the freshly-picked sample: with
+        # --skip-api the output dir may hold results from an earlier selection.
+        row = lang_meta[lang_meta.sample_id == sid]
         if row.empty:
+            print(f"  no metadata for {f.name} (sample_id={sid!r}), skipped")
             continue
         row = row.iloc[0]
         segs, source = parse_output(f)

@@ -39,6 +39,27 @@ def get_hf_token(required: bool = False) -> str | None:
     return None
 
 
+_SARVAM_KEYS = ["SARVAM_API_KEY", "Sarvam_API", "SARVAM_API", "sarvam_api_key",
+                "SARVAM_SUBSCRIPTION_KEY", "SARVAM_KEY"]
+
+
+def get_sarvam_key(required: bool = False) -> str | None:
+    """Return the Sarvam API subscription key, or None. Never logs the value."""
+    load_env()
+    for key in _SARVAM_KEYS:
+        val = os.environ.get(key)
+        if val and val.strip():
+            token = val.strip()
+            os.environ["SARVAM_API_KEY"] = token  # normalize for downstream SDKs
+            return token
+    if required:
+        raise RuntimeError(
+            f"No Sarvam API key found. Set one of {_SARVAM_KEYS} in .env "
+            "(get one at https://dashboard.sarvam.ai/)"
+        )
+    return None
+
+
 def token_status() -> str:
     """Human-readable status line that reveals nothing about the token itself."""
     load_env()

@@ -1185,7 +1185,6 @@ dependencies = [
 [package.optional-dependencies]
 gpu = [
     { name = "accelerate" },
-    { name = "faster-whisper" },
     { name = "onnxruntime-gpu" },
     { name = "pyannote-audio" },
     { name = "torch", version = "2.8.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
@@ -1204,6 +1203,9 @@ validate = [
     { name = "spy-der" },
     { name = "torchmetrics" },
 ]
+whisperx = [
+    { name = "faster-whisper" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1217,7 +1219,7 @@ dev = [
 requires-dist = [
     { name = "accelerate", marker = "extra == 'gpu'", specifier = ">=1.0" },
     { name = "datasets", specifier = ">=3.0" },
-    { name = "faster-whisper", marker = "extra == 'gpu'", specifier = ">=1.0" },
+    { name = "faster-whisper", marker = "extra == 'whisperx'", specifier = ">=1.0" },
     { name = "hf-transfer", specifier = ">=0.1.8" },
     { name = "huggingface-hub", specifier = ">=0.28" },
     { name = "indic-nlp-library", specifier = ">=0.92" },
@@ -1249,7 +1251,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'gpu'", specifier = ">=4.45,<5" },
     { name = "vllm", marker = "sys_platform == 'linux' and extra == 'llm'", specifier = ">=0.6" },
 ]
-provides-extras = ["gpu", "validate", "llm"]
+provides-extras = ["gpu", "whisperx", "validate", "llm"]
 
 [package.metadata.requires-dev]
 dev = [

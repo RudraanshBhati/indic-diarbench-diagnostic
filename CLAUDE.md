@@ -348,6 +348,25 @@ differences in headline numbers.
 Verified working: torch 2.8.0+cu128, CUDA available on the RTX 4070, torchaudio 2.8.0,
 pyannote.audio 3.3.2, onnxruntime-gpu 1.29.0 with `CUDAExecutionProvider`, transformers 4.57.6.
 
+### Resolved by measurement: their WDER is not the WDER they cite
+
+We scored **Sarvam's own API output** (saaras:v4, 20 Hindi clips / 11 recordings)
+with our pipeline. **cpWER came out 30.31 against their published 31** — which
+validates reference RTTM construction, normalization, the speaker permutation and
+cpWER. But WDER gave 4.26 against their published 39.
+
+Their numbers are internally inconsistent with El Shafey: Table 3 lists Sarvam at
+**5.9% speaker confusion**, and only ~6% of speech time on the wrong speaker
+cannot yield 39% of correct words misattributed. On the same audio, the variant
+`WER + (C_IS+S_IS)/N_ref` gives **31.78** — the gap to 39 being our easier sample
+(3.07% confusion vs their 5.9%).
+
+So `score.py` reports **both**: `wder` (El Shafey, cited as [18]) and
+`wder_benchmark` (their variant). **`wder` stays primary** — it is the only one
+that separates attribution failure from recognition failure, which is what RQ2
+asks; the variant is dominated by WER (28.27 of 31.78). Use `wder_benchmark` only
+when comparing to their table, and say so. Details in `docs/paper_reconciliation.md`.
+
 Scoring uses reference implementations — `pyannote.metrics` (DER + components), `jiwer` (WER), `meeteval` (cpWER). Do not hand-roll metric definitions.
 
 ## Definition of done
