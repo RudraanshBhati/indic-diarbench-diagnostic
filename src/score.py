@@ -165,7 +165,7 @@ def cp_wer(ref: list[Segment], hyp: list[Segment]) -> dict:
     #
     # That is a decomposition, not a correlation, and it is a second opinion on
     # WDER from a maintained library rather than from our own implementation.
-    di = _di_cp_wer(ref_by, hyp_by)
+    di = _di_cp_wer(ref, hyp)
 
     return dict(
         cpwer=float(res.error_rate),
@@ -191,12 +191,21 @@ def cp_wer(ref: list[Segment], hyp: list[Segment]) -> dict:
     )
 
 
-def _di_cp_wer(ref_by: dict[str, str], hyp_by: dict[str, str]) -> dict:
+def _di_cp_wer(ref: list[Segment], hyp: list[Segment]) -> dict:
     """Diarization-invariant cpWER (§4.5). NaN if the library cannot supply it.
 
-    Unlike `cp_word_error_rate`, this one takes SegLST rather than a
-    speaker->text mapping, so the per-speaker streams are wrapped as one segment
-    each.
+    **Must be given one SegLST entry per utterance, not per speaker.** DI-cpWER
+    is "diarization-invariant" because it may assign each *utterance* to whichever
+    speaker minimises the error, independent of the label the system gave it. Feed
+    it one segment per speaker — each speaker's whole concatenated stream — and
+    the only freedom left is permuting entire streams, which is exactly what
+    cpWER already does optimally. DI-cpWER then equals cpWER by construction and
+    `diar_cost` collapses to ~0.
+
+    That is not hypothetical: an earlier version wrapped the per-speaker streams
+    and produced a corpus `cpWER - DI-cpWER` of 0.41 pp, which reads as
+    "diarization costs almost nothing" and is arithmetic, not measurement. The
+    oracle-diarization contrast puts the real figure near 5.9 pp.
     """
     try:
         from meeteval.io.seglst import SegLST
@@ -204,14 +213,23 @@ def _di_cp_wer(ref_by: dict[str, str], hyp_by: dict[str, str]) -> dict:
     except ImportError:  # older meeteval without DI-cpWER
         return dict(di_cpwer=float("nan"), di_cp_errors=0, di_cp_length=0)
 
-    def to_seglst(by_speaker: dict[str, str]) -> "SegLST":
-        return SegLST([
-            {"segment_index": i, "speaker": spk, "words": text}
-            for i, (spk, text) in enumerate(sorted(by_speaker.items()))
-        ])
+    def to_seglst(segments: list[Segment]) -> "SegLST":
+        entries = []
+        for i, s in enumerate(sorted(segments, key=lambda x: x.start)):
+            text = normalize(s.text)
+            if text:
+                entries.append({"segment_index": i, "speaker": s.speaker,
+                                "words": text})
+        return SegLST(entries)
+
+    ref_lst, hyp_lst = to_seglst(ref), to_seglst(hyp)
+    if not len(ref_lst):
+        return dict(di_cpwer=float("nan"), di_cp_errors=0, di_cp_length=0)
+    if not len(hyp_lst):
+        hyp_lst = SegLST([{"segment_index": 0, "speaker": "__empty__", "words": ""}])
 
     try:
-        res = greedy_di_cp_word_error_rate(to_seglst(ref_by), to_seglst(hyp_by))
+        res = greedy_di_cp_word_error_rate(ref_lst, hyp_lst)
     except Exception:
         return dict(di_cpwer=float("nan"), di_cp_errors=0, di_cp_length=0)
 

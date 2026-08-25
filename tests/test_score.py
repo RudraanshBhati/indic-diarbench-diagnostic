@@ -239,3 +239,38 @@ def test_leading_silence_does_not_inflate_denominator():
     d = diarization_error_rate(ref, hyp, duration=60.0)
     assert d["total_ref_sec"] == pytest.approx(10.0)
     assert d["der"] == pytest.approx(0.0)  # consistent relabeling
+
+
+# --------------------------------------------------------------------------- #
+# DI-cpWER — regression test for a bug that made it report nothing
+# --------------------------------------------------------------------------- #
+
+def test_di_cpwer_is_per_utterance_not_per_speaker():
+    """DI-cpWER must be free to reassign each utterance, or it degenerates.
+
+    On the worked example the text is perfect and only the speaker labels are
+    wrong, so DI-cpWER — which may assign each utterance to whichever speaker
+    minimises error — must be 0, and the whole of cpWER must be attributed to
+    diarization.
+
+    An earlier implementation passed one SegLST entry per *speaker* (their whole
+    concatenated stream). The only freedom left was permuting entire streams,
+    which is exactly what cpWER already does optimally, so DI-cpWER equalled
+    cpWER and `diar_cost` collapsed to ~0. That produced a corpus figure of
+    0.41 pp — reading as "diarization costs almost nothing" — when the
+    oracle-diarization contrast puts it near 5.9 pp.
+    """
+    res = cp_wer(REF, HYP_MERGED)
+    assert res["cpwer"] > 0.5, "cpWER should penalise collapsing two speakers into one"
+    assert res["di_cpwer"] == pytest.approx(0.0), (
+        "text is perfect, so the diarization-invariant WER must be zero")
+    assert res["diar_cost"] == pytest.approx(res["cpwer"]), (
+        "all of cpWER here is caused by diarization")
+
+
+def test_di_cpwer_is_never_above_cpwer():
+    """DI-cpWER optimises the assignment cpWER is held to, so it can only be lower."""
+    for hyp in (HYP_MERGED, [Segment("SPK1", 0.0, 4.0, "we should ship on friday")]):
+        res = cp_wer(REF, hyp)
+        assert res["di_cpwer"] <= res["cpwer"] + 1e-9
+        assert res["diar_cost"] >= -1e-9
