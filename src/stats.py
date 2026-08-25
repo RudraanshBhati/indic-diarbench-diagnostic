@@ -41,6 +41,37 @@ COMPONENTS = ("miss", "false_alarm", "confusion")
 
 
 # --------------------------------------------------------------------------- #
+# Pooled aggregation
+# --------------------------------------------------------------------------- #
+
+def pooled(df: pd.DataFrame) -> dict[str, float]:
+    """Corpus aggregates, pooled over reference units — never a mean of rates.
+
+    Averaging per-clip rates would weight a 3.8 s clip the same as a 60 min one.
+    The published Table 3 is duration-weighted, so pooling is what makes ours
+    comparable. Defined here rather than in `score_stage1.py` so scoring, stats
+    and figures cannot drift apart.
+    """
+    ref_sec = df.total_ref_sec.sum()
+    miss, fa, conf = df.miss_sec.sum(), df.false_alarm_sec.sum(), df.confusion_sec.sum()
+    out = {
+        "der": 100 * (miss + fa + conf) / ref_sec if ref_sec else 0.0,
+        "miss": 100 * miss / ref_sec if ref_sec else 0.0,
+        "false_alarm": 100 * fa / ref_sec if ref_sec else 0.0,
+        "confusion": 100 * conf / ref_sec if ref_sec else 0.0,
+    }
+    words = df.n_ref_words.sum()
+    out["wer"] = 100 * (df.n_sub.sum() + df.n_del.sum() + df.n_ins.sum()) / words if words else 0.0
+    cp_len = df.cp_length.sum()
+    out["cpwer"] = 100 * df.cp_errors.sum() / cp_len if cp_len else 0.0
+    scored = df.n_scored_words.sum()
+    out["wder"] = 100 * df.n_wrong_spk_words.sum() / scored if scored else 0.0
+    if "n_ref_chars" in df.columns and df.n_ref_chars.sum():
+        out["cer"] = 100 * df.n_char_err.sum() / df.n_ref_chars.sum()
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # Cluster bootstrap (hazard 1)
 # --------------------------------------------------------------------------- #
 

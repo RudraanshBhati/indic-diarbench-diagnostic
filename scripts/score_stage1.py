@@ -94,23 +94,9 @@ def score_all(hyp_df: pd.DataFrame, refs: dict[str, list[Segment]]) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
-def pooled(df: pd.DataFrame) -> dict[str, float]:
-    """Corpus aggregates, pooled over reference units (not means of rates)."""
-    ref_sec = df.total_ref_sec.sum()
-    miss, fa, conf = df.miss_sec.sum(), df.false_alarm_sec.sum(), df.confusion_sec.sum()
-    out = {
-        "der": 100 * (miss + fa + conf) / ref_sec if ref_sec else 0.0,
-        "miss": 100 * miss / ref_sec if ref_sec else 0.0,
-        "false_alarm": 100 * fa / ref_sec if ref_sec else 0.0,
-        "confusion": 100 * conf / ref_sec if ref_sec else 0.0,
-    }
-    words = df.n_ref_words.sum()
-    out["wer"] = 100 * (df.n_sub.sum() + df.n_del.sum() + df.n_ins.sum()) / words if words else 0.0
-    cp_len = df.cp_length.sum()
-    out["cpwer"] = 100 * df.cp_errors.sum() / cp_len if cp_len else 0.0
-    scored = df.n_scored_words.sum()
-    out["wder"] = 100 * df.n_wrong_spk_words.sum() / scored if scored else 0.0
-    return out
+#: Canonical definition lives in `stats.py` so scoring, stats and figures cannot
+#: drift apart. Re-exported here because callers already import it from this module.
+from stats import pooled  # noqa: E402,F401
 
 
 def stage1_gate(agg: dict[str, float], n_langs: int, full_corpus: bool) -> tuple[bool, str]:
