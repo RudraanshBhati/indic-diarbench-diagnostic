@@ -241,6 +241,12 @@ def build_system(name: str, device: str):
         from asr_diarize import OracleDiarizationCascade
 
         return OracleDiarizationCascade(device)
+    if name == "whisperx":
+        # Must be the .venv-whisperx interpreter — see src/whisperx_system.py.
+        # Importing this in the main env would shadow onnxruntime-gpu.
+        from whisperx_system import WhisperXCascade
+
+        return WhisperXCascade(device)
     raise ValueError(f"unknown system: {name}")
 
 

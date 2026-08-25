@@ -69,49 +69,84 @@ The size of the bias is measurable and worth measuring: our §6.8 code-mixing
 analysis already partitions clips by CMI, so the gap between our cpWER and theirs
 should widen with CMI if this explanation is right.
 
-## Their WDER is not El Shafey's WDER — measured
+## Their WDER is not El Shafey's WDER — and we cannot identify what it is
 
 We ran **Sarvam's own API** (`saaras:v4`, batch, `with_diarization=True`, no
-`num_speakers`) over 20 Hindi clips from 11 recordings (0.75 h) and scored the
-output with our pipeline. Job id `20260824_b5f50c07…`.
+`num_speakers`) over 20 clips each of **Hindi** and **Tamil** — deliberately one
+Indo-Aryan and one Dravidian — and scored the output with our own pipeline.
 
-| Metric | Ours | Sarvam published (Fig 2, Hindi) |
-|---|---|---|
-| cpWER | **30.31** | **31** |
-| WDER (El Shafey) | **4.26** | 39 |
-| WDER (variant `WER + wrong/N_ref`) | **31.78** | 39 |
+| Metric | Hindi ours | Hindi pub. | Tamil ours | Tamil pub. |
+|---|---|---|---|---|
+| cpWER | **30.31** | **31** | **47.02** | **48** |
+| WDER (El Shafey) | 4.26 | 39 | 4.60 | 34 |
+| speech-time confusion | 3.07% | — | 1.11% | — |
 
-**cpWER reproduces to within 0.7 points.** That validates the parts of the chain
-that were unverified: reference RTTM construction from `annotated_transcript`,
-text normalization, the global speaker permutation, and meeteval's cpWER. DER was
-already cross-validated against `spy-der` independently.
+**cpWER reproduces to within 1 point on both languages, across two families.**
+That validates the previously unverified parts of the chain: reference RTTM
+construction from `annotated_transcript`, text normalization, the global speaker
+permutation, and meeteval's cpWER. DER was separately cross-validated against
+`spy-der`.
 
-**Their WDER is a different metric from the one they cite.** Two independent
-arguments:
+### The claim we can defend
 
-1. *Arithmetic.* Their Table 3 gives Sarvam **5.9% speaker confusion** (share of
-   speech time on the wrong speaker). Under El Shafey's
-   `(S_IS + C_IS) / (S + C)`, it is impossible for 39% of correctly-recognised
-   words to be misattributed when only ~6% of speech time is.
-2. *Measurement.* On identical audio, El Shafey gives 4.26 and the variant
-   `WER + (C_IS + S_IS)/N_ref` gives 31.78. The residual to 39 is accounted for
-   by our sample being easier than full Hindi — 3.07% measured speaker confusion
-   against their 5.9%, and 12.3% overlap against Hindi's 15.8%.
+Their WDER is **not** El Shafey's metric. The strongest argument is internal to
+their own paper and does not depend on our code at all:
 
-**What we do about it.** `score.py` computes both: `wder` (El Shafey) and
-`wder_benchmark` (their variant).
+- Table 3 gives Sarvam **5.9% speaker confusion** — 5.9% of speech *time* on the
+  wrong speaker.
+- Figure 2 gives Sarvam **WDER 34-39%** — under El Shafey, that is 34-39% of
+  correctly-recognised *words* on the wrong speaker.
 
-- **`wder` stays primary.** It is the definition the paper cites as [18], and
-  more importantly it is the only one that isolates *attribution* failure from
-  *recognition* failure — which is the whole of RQ2. The variant is dominated by
-  WER (28.27 of its 31.78 here), so regressing it on DER components would largely
-  re-measure recognition error.
-- **`wder_benchmark` is reported only where we compare against their table**,
-  with the discrepancy stated.
+Both cannot hold for one system; it would require attribution errors concentrated
+about sevenfold into the word-densest regions. Our own numbers are consistent in
+exactly the way theirs are not: 3.07% confusion against 4.26 WDER (Hindi), 1.11%
+against 4.60 (Tamil) — same order of magnitude, as they must be.
 
-This must be said explicitly in §5.4 and §8.4. Anyone comparing our WDER to
-theirs without it will conclude our system is ~9x better at attribution, when the
-two numbers are measuring different things.
+### The claim we withdrew
+
+An earlier version of this document asserted their metric was the variant
+`WER + (C_IS + S_IS)/N_ref`, on the strength of Hindi alone (31.78 vs 39).
+**Tamil disproves it**: the variant gives 49.66 against their published 34. It
+tracks WER, so it rises Hindi→Tamil while theirs falls.
+
+Eight candidate definitions were tested against both cells. None fit:
+
+| Definition | Hindi | Tamil | published |
+|---|---|---|---|
+| El Shafey `wrong/(C+S)` | 4.3 | 4.6 | 39 / 34 |
+| `WER + wrong/N_ref` | 31.8 | 49.7 | |
+| `wrong/N_ref` | 3.5 | 3.4 | |
+| `(wrong+D)/N_ref` | 21.2 | 29.0 | |
+| `(wrong+D+I)/N_ref` | 23.4 | 31.3 | |
+| `(wrong+S)/(C+S)` | 14.5 | 29.3 | |
+
+The structural obstacle: their WDER is **higher for Hindi (39) than Tamil (34)**,
+while Hindi is easier on every measure available (cpWER 31 vs 48). No
+WER-derived definition can move opposite to difficulty like that.
+
+Sampling does not explain the gap. Our 20-clip samples are only mildly easier than
+their full languages (overlap 9.87% vs 11.85% Hindi; 10.78% vs 12.18% Tamil, with
+speaker counts matching to 0.08), which is nowhere near a 9x effect.
+
+Note also that **the paper gives no formula** — the entire definition is one
+sentence citing [18]. Different implementations of "WDER" circulate, so citing
+El Shafey while computing something else requires no bad faith, only a script.
+
+### What we do about it
+
+`score.py` computes `wder` (El Shafey) and `wder_benchmark` (the variant).
+
+- **`wder` is primary.** It is the cited definition, and the only one that
+  isolates *attribution* failure from *recognition* failure — the whole of RQ2.
+- **`wder_benchmark` is retained for the record but must not be presented as
+  "their metric"** — Tamil refutes that. It is WER-dominated and is a poor
+  regression target regardless.
+- **Never compare our WDER to their cell numerically.** State the discrepancy,
+  claim only that the two are different quantities, and do not speculate in print
+  about which.
+
+This belongs in §5.4 and §8.4. Anyone comparing the two without it will conclude
+our system is ~8x better at attribution, when the numbers measure different things.
 
 ## Additional published reference points
 

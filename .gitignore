@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 .venv/
+# WhisperX lives in its own interpreter — see src/whisperx_system.py. Installing
+# it into .venv shadows onnxruntime-gpu and silently drops Stage 1 to CPU.
+.venv-whisperx/
 .ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/

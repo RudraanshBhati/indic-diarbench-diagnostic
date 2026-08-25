@@ -8,56 +8,101 @@ Read this fully before writing any code.
 
 **The novelty is the framework (§4), not a new recognition architecture.** The baseline stays frozen across all analyses. Never "improve the model" to make numbers look better — that destroys the study.
 
-## STATUS — read this first (updated 2026-08-24)
+## STATUS — read this first (updated 2026-08-25)
 
-**Stage 0: COMPLETE, both gates pass.** **Stage 1: RUNNING.**
+**Stages 0, 1, 2 COMPLETE. Stage 5 robustness COMPLETE (2 languages).**
+**Stage 3 is the live work item.**
 
-Branch `stage1-inference`, last commit `028f892`. Stage 1 inference was launched
-2026-08-24 ~19:54 with:
+Branch `stage1-inference`. All inference is done and on disk — no GPU work is
+pending.
 
-```powershell
-$env:PYTHONUTF8="1"; uv run python scripts/run_inference.py --system baseline --all && uv run python scripts/run_inference.py --system oracle_diar --all && uv run python scripts/score_stage1.py --system baseline && uv run python scripts/score_stage1.py --system oracle_diar --out data/clip_scores_oracle.parquet
-```
+| system | clips | wall | RTF | scored to |
+|---|---|---|---|---|
+| `baseline` | 1,164 / 22 langs | 4.76 h | 0.0441 | `data/clip_scores.parquet` |
+| `oracle_diar` | 1,164 / 22 langs | 2.45 h | 0.0227 | `data/clip_scores_oracle.parquet` |
+| `whisperx` | 254 / 4 langs | 1.68 h | 0.0661 | `data/clip_scores_whisperx.parquet` (Hindi+Urdu only) |
+| `sarvam_api` | 40 / 2 langs | — | — | `data/clip_scores_sarvam_api.parquet` |
 
-`baseline` ≈6 h, then `oracle_diar` ≈4 h, then both scoring passes. **Re-running
-that same command resumes** — every clip already on disk is skipped. Check what
-remains without touching the GPU: add `--dry-run`.
+Zero inference failures anywhere. Regenerate any of it with
+`scripts/run_inference.py --system <name> --all` (resumes; `--dry-run` to check).
 
-Health check at 11% (107 clips / 52 recordings / 2 languages / 11.4 h):
-`DER 23.45 = miss 9.86 + FA 2.83 + conf 10.75`, `WER 49.89 cpWER 57.54 WDER 14.07`,
-invariant holds on every clip. Note **confusion > miss here**, the reverse of the
-Kashmiri dev sample — RQ2 is genuinely open, do not prejudge it.
+### Headline results so far
+
+**§6.1 baseline, pooled over 1,164 clips / 590 recordings / 107.7 h:**
+`DER 23.74 = miss 11.39 + FA 2.90 + conf 9.46`, `WER 51.85  CER 44.00  cpWER 57.64  WDER 13.45`.
+DER and cpWER land inside the published eight-system spread (DER sits between AWS
+23.5 and Deepgram 32.0).
+
+**§6.2 the contrast** (recording-clustered CIs, floor-corrected where noted):
+DER→WER **+0.413**, DER→WDER **+0.885 raw / +0.755 corrected**. The difference
+r(DER,WDER) − r(DER,WER) = **+0.472, 95% CI [+0.408, +0.543]**.
+
+**RQ2**: speaker confusion dominates — confusion→WDER **+0.891** corrected, vs
+miss **+0.086** and FA **+0.335**. Miss's apparent effect was almost entirely the
+WDER measurement artifact.
+
+**The causal decomposition** (oracle vs baseline, identical ASR and audio):
+diarization costs **+0.34 WER (0.7%)** but **+8.01 WDER (59.5%)**. Intervention,
+not correlation.
+
+**§4.4 taxonomy**, 98,537 segments (7,602 zero-word excluded, 7.7%):
+E1 9.67% / E2 45.28% / E3 2.10% / E4 42.94% by count; 18.18 / 65.63 / 0.85 / 15.34
+duration-weighted. Pure attribution error (E3) is rare; **compound failure (E4)
+dominates**. Conditional: P(speaker wrong | ASR correct) 17.5%, P(speaker wrong |
+ASR wrong) 46.7% — the two failures co-occur, ~2.7x.
+
+**The overlap cliff** (graded, not the any-touch flag): speaker-correct 75% /
+84% / 75% / **28%** across none / touch / partial / heavy. With perfect
+diarization the heavy stratum is **99.81%**, so the collapse is entirely
+diarization's doing.
+
+**Duration-weighting hides the failures** — E4 is 42.9% by count but 15.3% by
+duration, concentrated in short segments (76% at 1 word → 12% at 10+). The
+benchmark paper reports everything duration-weighted. This is the strongest
+argument for the contribution and belongs in the abstract.
 
 ### What is done
 
 - Stage 0 audit + both gates (`src/corpus_stats.py`) — `data/clip_meta.parquet`.
 - Metrics (`src/score.py`): DER+components, WER, **CER**, cpWER, **DI-cpWER**,
-  WDER (+ `wder_benchmark`). 87 tests pass.
-- Systems (`src/asr_diarize.py`): `BaselineCascade`, `OracleDiarizationCascade`.
-- Harness: `scripts/run_inference.py` (shard checkpointing, resume, OOM retry,
-  per-clip failure isolation, progress bar), `scripts/score_stage1.py`.
-- `data/splits.csv` — dev/test fixed BEFORE results, grouped by `recording_id`.
-- Scoring chain validated against Sarvam's API (see the WDER section below).
-- Utilities: `scripts/export_clip.py` (audio + ref/hyp on one timeline, for §7),
-  `scripts/compare_decoders.py`, `scripts/make_splits.py`,
-  `scripts/validate_with_sarvam.py`.
+  WDER (+ `wder_benchmark`).
+- Systems: `src/asr_diarize.py` (`BaselineCascade`, `OracleDiarizationCascade`),
+  `src/whisperx_system.py` (`WhisperXCascade`).
+- **Stage 2**: `src/align.py` + `scripts/build_alignment.py` →
+  `data/segment_alignment.parquet` and `…_oracle.parquet`, 98,537 rows each.
+- **Stage 3 code**: `src/stats.py` — cluster bootstrap, the §6.2 contrast,
+  mixed-effects `component_model`, `wder_floor_correction`, per-family CIs.
+- 126 tests pass (`tests/test_align.py` is new, 39 of them).
+- Scoring chain validated against Sarvam's API on **two** language families.
 
 ### What is next, in order
 
-1. **`src/align.py`** — Stage 2 segment alignment + E1–E4 taxonomy. CPU-only, can
-   be written while inference runs. **The methodological heart of the paper.**
-   Obey the five decisions in "Methodological decisions" item 2 below.
-2. **`src/stats.py`** — Stage 3: correlations, the DER→WER vs DER→WDER contrast,
-   mixed-effects with random intercept for `recording_id`, bootstrap CIs.
-3. **`src/figures.py`** — none of the docx's 9 figures exist yet.
-4. **§2 Related Work + §2.6 gap table, and the §4.1 schematic** — no work item
-   exists for either; they are pure writing/drawing.
+1. **Run Stage 3 as a deliverable.** `stats.py` exists but its outputs are still
+   ad-hoc. Needed: the mixed-effects models with the `recording_id` random
+   intercept, clustered CIs on *every* headline number, and the §6.3 standardized
+   component ranking — all on **floor-corrected** WDER.
+2. **`src/figures.py`** — none of the docx's 9 figures exist.
+3. **§7 case studies** — 6–10 qualitative cases from `segment_alignment.parquet`
+   via `scripts/export_clip.py`, one per failure mechanism.
+4. **§2 Related Work + §2.6 gap table, and the §4.1 schematic** — pure writing.
 
-### Open items (none block the run)
+### Deprioritized, with reasons
 
-- **Second validation language** (Tamil or Bengali, ~₹34 of ~₹66 credits left)
-  to confirm the WDER-definition finding is not Hindi-specific. Needed before
-  making that claim in print.
+- **NeMo Sortformer** — the Sarvam validation did its job (cpWER within 1 point on
+  two families). A third system for gate calibration is redundant.
+- **Extending WhisperX coverage with IndicWav2Vec aligners** — pointless: the
+  blocker is Whisper translating to English, not alignment.
+- **The overlap-threshold intervention** — real and diagnosed (the system
+  reproduces only **76%** of reference overlap, and miss is the top DER component
+  in all 22 languages), but it is a §8 extension. Close the diagnostic analysis
+  first. Tune on `data/splits.csv` dev only, ship as a *separate* system.
+
+### Open items
+
+- ~~Second validation language~~ **DONE 2026-08-25: Tamil, 20 clips, 0.89 h.**
+  cpWER 47.02 vs published 48 — the chain reproduces on a second family. It also
+  **refuted** the earlier "their WDER is the variant" claim; see the WDER section
+  below. Sarvam credits are now spent.
 - **NeMo Sortformer** gate-calibration system is still unbuilt, so the Stage 1
   gate is a range check. The Sarvam validation substitutes for it in practice.
 - **WhisperX** robustness system (Stage 5). Install via `--extra whisperx` in a
@@ -74,6 +119,155 @@ Kashmiri dev sample — RQ2 is genuinely open, do not prejudge it.
   fix with `uv pip install --reinstall onnxruntime-gpu`.
 - `meeteval` needs `$env:CL="/std:c++20 /EHsc"` to build.
 - meeteval's "Assuming sort=False because timestamps are missing" is benign.
+
+## WDER has a measurement floor — measured, and it is not constant
+
+Scoring `oracle_diar` — whose hypothesis segments carry **bit-identical boundaries
+and speaker labels** to the reference (verified: identity permutation, exact
+times) — gives corpus **WDER 5.44, not 0**. No attribution error exists there to
+measure; every word is emitted inside a reference segment and inherits its speaker
+by construction.
+
+The residue is an artifact of WDER's definition. It aligns *concatenated* word
+sequences, so whenever the ASR emits a different number of words inside a segment
+than the reference holds, the alignment slips across the boundary and pairs words
+belonging to adjacent speakers.
+
+That would be harmless if constant. It is not — it scales with the very variables
+this study conditions on: spurious WDER runs **1.73 (sparsest segment-density
+quartile) to 10.15 (densest)**, with r = +0.714 against overlap ratio and +0.680
+against WER.
+
+**So overlap inflates DER and independently inflates the WDER artifact,
+manufacturing correlation between them.** Correcting it (`stats.wder_floor_correction`,
+which subtracts each clip's own oracle score) moves our numbers materially:
+
+| | raw | floor-corrected |
+|---|---|---|
+| DER → WDER | +0.885 | **+0.755** |
+| confusion → WDER | +0.909 | **+0.891** |
+| miss → WDER | +0.331 | **+0.086** |
+| FA → WDER | +0.317 | +0.335 |
+
+The headline survives and RQ2's answer is unchanged — but **miss's apparent effect
+was almost entirely the artifact**. Report every WDER as excess-over-oracle and
+state the floor. Pooled: raw 14.57 = 5.84 floor + 8.95 genuine.
+
+Consequence beyond this study: **any cross-system WDER comparison where systems
+segment differently is confounded by this floor**, the benchmark paper's Figure 2
+included. Worth a paragraph in §5.4 — it is a contribution, not just a caveat.
+
+### The tie-break bug this caught (fixed, regression-tested)
+
+`align.dominant_hyp_speaker` picked the argmax hypothesis speaker by time. Where
+speech overlaps, a long turn routinely spans a short utterance **completely**, so
+both speakers cover 100% of the reference segment and `max()` decided by dict
+insertion order — a coin flip.
+
+On oracle, which must score ~100% everywhere, this marked **25,148 of 37,500
+heavily-overlapped segments wrong**, dragging that stratum to 32.94% while every
+other stratum sat at 99.9%. It landed *entirely* in the heavy-overlap stratum,
+which is exactly where §6.4's conclusions live — so it would have corrupted the
+headline rather than merely adding noise.
+
+Fixed by breaking exact ties toward the expected speaker: if the system says both
+A and B speak throughout A's utterance, it *has* attributed A's speech to A; the
+surplus speaker is a false alarm, already charged by DER, and must not be charged
+twice. Oracle now scores 99.81–99.99% in every stratum.
+
+**The lesson is the method**: the oracle system is not just a Stage-1 control, it
+is a *correctness oracle for the analysis code*. Any stratum where a
+reference-identical hypothesis scores below ~100% is a bug in `align.py`. Run
+`build_alignment.py --system oracle_diar` after touching that module.
+
+## WhisperX (Stage 5) — it ran, and the coverage is 2 languages, not 13
+
+Lives in its own interpreter, `.venv-whisperx` (gitignored). **Never
+`uv sync --extra whisperx`** — that resolves into the main venv and shadows
+`onnxruntime-gpu`. Build it with `uv venv .venv-whisperx --python 3.11` then
+`uv pip install --python .venv-whisperx …`. Run with
+`.venv-whisperx/Scripts/python.exe scripts/run_inference.py --system whisperx …`.
+
+Working pin set, every element forced by a failure that took a while to find:
+
+| package | pin | why |
+|---|---|---|
+| `whisperx` | **3.3.1** | 3.8.6 requires the pyannote 4.x API |
+| `pyannote.audio` | **3.3.2** | must equal the baseline's — see below |
+| `speechbrain` | **<1.1** | 1.1.0's lazy `k2_fsa` explodes inside `inspect.stack()`, which lightning calls |
+| `ctranslate2` | **>=4.5** | 4.4.0 wants cuDNN 8; torch cu128 ships 9 |
+| `setuptools` | **<82** | 84 removed `pkg_resources`, which ctranslate2 imports |
+| `onnxruntime-gpu` | (not plain `onnxruntime`) | without a CUDA provider pyannote falls back to SpeechBrain embeddings and demands `k2` |
+
+Also needs `jiwer` (score.py imports it at module scope) and `hf-transfer`. The
+VAD checkpoint needs `weights_only=False`, scoped to that one load by
+`whisperx_system._relaxed_torch_load` — never process-wide.
+
+### pyannote.audio 4.x silently swaps the model — do not upgrade
+
+In 4.x, `SpeakerDiarization.__init__` defaults `segmentation`, `embedding` **and**
+`plda` to `pyannote/speaker-diarization-community-1`, with `clustering="VBxClustering"`
+replacing 3.1's agglomerative clustering. Asking for `speaker-diarization-3.1`
+under 4.x gets a different model and a different clustering algorithm. It only
+surfaced because community-1 is separately gated.
+
+Had it loaded, the WhisperX row would have differed from baseline in **both** ASR
+and diarizer, and diarizer effects would have been attributed to the ASR swap.
+This is what the `pyannote.audio<4` pin protects. Verified with 3.3.2: WhisperX's
+diarization is **bit-identical** to the baseline's (same segments, boundaries,
+speakers), so the comparison is a genuine controlled ASR swap.
+
+### The robustness finding: it holds
+
+Same clips, same diarization (DER identical, 22.37), only the recognizer changed:
+
+| | baseline | whisperx |
+|---|---|---|
+| DER → WER | +0.443 | +0.209 |
+| DER → WDER | **+0.813** | **+0.717** |
+| confusion → WDER | **+0.936** | **+0.787** |
+| miss → WDER | +0.017 | +0.085 |
+
+Every qualitative claim survives a different ASR *and* a different word-timing
+mechanism, and the §6.2 contrast widens. §9 limitation 1 is retired for the
+languages covered.
+
+### Why coverage is 2, and the failure worth reporting
+
+WhisperX ships wav2vec2 aligners for only `hi`, `ur`, `te`, `ml` of our 22
+(verified against the installed `DEFAULT_ALIGN_MODELS_HF`, not the docs). Of those
+four, **two are unusable**: Whisper large-v3 *translates to English* rather than
+transcribing, despite `task="transcribe"` and an explicit language code (checked
+both at `load_model` and at `transcribe`).
+
+| | native script | English |
+|---|---|---|
+| Hindi | ~99% | 0% |
+| Urdu | 100% | 0% |
+| Telugu | 29-49% | 11-66% |
+| Malayalam | **0%** | 61-100% |
+
+The aligner then deletes the English, so Malayalam returned **11 words across 42
+clips**. Inspected against the reference, the translation is genuinely accurate
+for the first segments, then compresses, then collapses into a repetition loop
+("Microsoft Microsoft Microsoft…"). Its timestamps also merge three reference
+speakers into one segment.
+
+**A tested hypothesis that failed**: code-mixing looked like the cause (the two
+failures have the highest CMI of the four), but the within-language test refutes
+it — r(CMI, native retention) is **+0.437 (Hindi, p=1e-5)** and **+0.242 (Telugu,
+p=0.02)**, the wrong sign. Whisper's per-language training coverage is the likelier
+explanation. Do not repeat the code-mixing claim.
+
+Worth a paragraph in §8: a WER-only evaluation shows ~100% error and reads as
+"Whisper is bad at Malayalam", when it actually performed a *different task*. Only
+checking the output script reveals it.
+
+**Whisper is also worse than IndicConformer here** — Hindi WER 65.80 vs 42.94,
+CER 73.08 vs 44.31, and 40% fewer words (WhisperX's VAD chunking skips speech the
+per-turn baseline catches). So this run did **not** extend the ASR-quality range
+upward; the range tested is still WER 32-66, "bad to worse". The question of what
+happens with a genuinely strong ASR remains open and belongs in §9.
 
 ## Deferred work — do not build now
 
@@ -229,7 +423,9 @@ Their `DatasetSummary.csv` (referenced in §5 for language-wise near-vs-far-fiel
   in §3.7; a real deployment on unlabelled Indic audio would not have it.
 
 **Robustness system** — retires §9 limitation 1 ("results may depend on the selected baseline"), never mixed into headline numbers:
-- WhisperX (`large-v3` + pyannote + wav2vec2 alignment), ~13 of 22 languages. Report its language coverage gap explicitly.
+- WhisperX (`large-v3` + pyannote + wav2vec2 alignment). **Usable on 2 of 22
+  languages, not the ~13 first assumed** — see the WhisperX section below. Report
+  the coverage gap explicitly; it is large.
 
 **Gate-calibration system** — a *joint* diarization+ASR system, architecturally comparable to the paper's benchmarked rows:
 - NeMo Sortformer (+ Canary/Parakeet ASR). Needed because the benchmark paper **excluded cascaded pipelines**, so neither our baseline nor WhisperX has a comparable published row. This system is what makes the Stage 1 gate a real reproduction check rather than a range check. It also supports a cascaded-vs-joint contrast in §8.2.
@@ -417,22 +613,45 @@ pyannote.audio 3.3.2, onnxruntime-gpu 1.29.0 with `CUDAExecutionProvider`, trans
 
 ### Resolved by measurement: their WDER is not the WDER they cite
 
-We scored **Sarvam's own API output** (saaras:v4, 20 Hindi clips / 11 recordings)
-with our pipeline. **cpWER came out 30.31 against their published 31** — which
-validates reference RTTM construction, normalization, the speaker permutation and
-cpWER. But WDER gave 4.26 against their published 39.
+We scored **Sarvam's own API output** (saaras:v4) with our pipeline, on 20 clips
+each of **Hindi and Tamil** — one Indo-Aryan, one Dravidian, chosen to be maximally
+different.
 
-Their numbers are internally inconsistent with El Shafey: Table 3 lists Sarvam at
-**5.9% speaker confusion**, and only ~6% of speech time on the wrong speaker
-cannot yield 39% of correct words misattributed. On the same audio, the variant
-`WER + (C_IS+S_IS)/N_ref` gives **31.78** — the gap to 39 being our easier sample
-(3.07% confusion vs their 5.9%).
+| | cpWER ours / pub | WDER (El Shafey) ours / pub | confusion (time) |
+|---|---|---|---|
+| Hindi | **30.31 / 31** | 4.26 / 39 | 3.07% |
+| Tamil | **47.02 / 48** | 4.60 / 34 | 1.11% |
+
+**cpWER reproduces within 1 point on both, across two families** — that validates
+reference RTTM construction, normalization, the speaker permutation and cpWER.
+
+**Their WDER is not El Shafey's.** The argument is internal to their own paper and
+needs none of our code: Table 3 lists Sarvam at **5.9% speaker confusion**, and
+~6% of speech time on the wrong speaker cannot produce 34-39% of correctly
+recognised words misattributed. Ours are consistent in the way theirs are not
+(3.07% → 4.26; 1.11% → 4.60).
+
+**We do NOT know what their metric is, and must not guess in print.** An earlier
+version of this file claimed it was the variant `WER + (C_IS+S_IS)/N_ref` on
+Hindi evidence alone (31.78 vs 39). **Tamil refuted it** — the variant gives 49.66
+against their published 34, because it tracks WER and so rises Hindi→Tamil while
+theirs falls. Eight candidate definitions were tested; none fit both cells. The
+structural obstacle is that their WDER is *higher* for Hindi (39) than Tamil (34)
+while Hindi is easier on every available measure, which no WER-derived definition
+can do. Sampling does not explain it (our samples are only ~2pp lower in overlap).
+
+Note the paper **gives no formula** — one sentence citing [18]. Citing El Shafey
+while computing something else needs no bad faith, only a different script.
 
 So `score.py` reports **both**: `wder` (El Shafey, cited as [18]) and
-`wder_benchmark` (their variant). **`wder` stays primary** — it is the only one
-that separates attribution failure from recognition failure, which is what RQ2
-asks; the variant is dominated by WER (28.27 of 31.78). Use `wder_benchmark` only
-when comparing to their table, and say so. Details in `docs/paper_reconciliation.md`.
+`wder_benchmark` (the variant). **`wder` stays primary** — the only one separating
+attribution failure from recognition failure, which is what RQ2 asks.
+`wder_benchmark` is retained for the record but **must not be labelled "their
+metric"**. Never compare our WDER to their cell numerically; state that the two
+are different quantities and stop there. Details in `docs/paper_reconciliation.md`.
+
+**This is why CLAUDE.md required a second validation language before printing the
+claim.** The rule caught a wrong conclusion drawn from n=1 language.
 
 Scoring uses reference implementations — `pyannote.metrics` (DER + components), `jiwer` (WER), `meeteval` (cpWER). Do not hand-roll metric definitions.
 

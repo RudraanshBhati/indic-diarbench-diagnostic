@@ -56,14 +56,22 @@ gpu = [
     "pyannote.audio>=3.3,<4",
     "accelerate>=1.0",
 ]
-# WhisperX robustness system (Stage 5) — deliberately NOT in `gpu`.
+# WhisperX robustness system (Stage 5) — deliberately NOT in `gpu`, and NEVER to
+# be installed with `uv sync --extra whisperx`, which would resolve it into the
+# main venv and break Stage 1 inference.
 #
 # faster-whisper depends on plain `onnxruntime`, which installs into the same
 # module path as `onnxruntime-gpu` and shadows it depending on install order.
 # When that happens IndicConformer silently falls back to CPUExecutionProvider
-# and Stage 1 inference goes from hours to days with no error. Keep the two
-# apart; install this only when actually running WhisperX, in its own env.
+# and Stage 1 inference goes from hours to days with no error.
+#
+# Install into a dedicated interpreter instead — see scripts/setup_whisperx.ps1:
+#     uv venv .venv-whisperx --python 3.11
+#     uv pip install --python .venv-whisperx whisperx <core deps>
+#
+# This extra exists so the pin is recorded in one place, not so it can be synced.
 whisperx = [
+    "whisperx>=3.1",
     "faster-whisper>=1.0",
 ]
 # Independent re-implementations, used only to cross-check our scorers against a
