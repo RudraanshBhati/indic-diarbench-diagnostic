@@ -63,16 +63,20 @@ def cluster_bootstrap_ci(
     1,164 rows.
     """
     point = statistic(df)
-    groups = [g for _, g in df.groupby(cluster, sort=True)]
+
+    # Resample positional indices, not DataFrames. Concatenating 590 frames per
+    # draw makes 2,000 draws take minutes; concatenating their index arrays and
+    # slicing once takes seconds, and yields identical samples.
+    groups = [np.asarray(v) for v in df.groupby(cluster, sort=True).indices.values()]
     rng = np.random.default_rng(seed)
     n = len(groups)
 
     vals = []
     for _ in range(n_boot):
-        idx = rng.integers(0, n, size=n)
-        sample = pd.concat([groups[i] for i in idx], ignore_index=True)
+        pick = rng.integers(0, n, size=n)
+        idx = np.concatenate([groups[i] for i in pick])
         try:
-            v = statistic(sample)
+            v = statistic(df.take(idx))
         except Exception:
             continue
         if v is not None and np.isfinite(v):
@@ -108,8 +112,11 @@ def correlation_table(
     rows = []
     for x in xs:
         for y in ys:
-            r, r_lo, r_hi = cluster_bootstrap_ci(df, _pearson(x, y), n_boot=n_boot)
-            rho, s_lo, s_hi = cluster_bootstrap_ci(df, _spearman(x, y), n_boot=n_boot)
+            # Only three columns are needed per pair; resampling the full frame
+            # copies ~60 columns per draw for nothing.
+            sub = df[[x, y, "recording_id"]].dropna()
+            r, r_lo, r_hi = cluster_bootstrap_ci(sub, _pearson(x, y), n_boot=n_boot)
+            rho, s_lo, s_hi = cluster_bootstrap_ci(sub, _spearman(x, y), n_boot=n_boot)
             rows.append(dict(x=x, y=y, pearson=r, pearson_lo=r_lo, pearson_hi=r_hi,
                              spearman=rho, spearman_lo=s_lo, spearman_hi=s_hi, n=len(df)))
     return pd.DataFrame(rows)
@@ -195,15 +202,17 @@ def propagation_contrast(df: pd.DataFrame, n_boot: int = N_BOOTSTRAP) -> pd.Data
         return _pearson("der", "wder")(d) - _pearson("der", "wer")(d)
 
     rows = []
-    for y in ("wer", "cpwer", "wder", "wder_benchmark"):
+    for y in ("wer", "cpwer", "wder", "wder_excess", "wder_benchmark"):
         if y not in df.columns:
             continue
-        r, lo, hi = cluster_bootstrap_ci(df, _pearson("der", y), n_boot=n_boot)
+        sub = df[["der", y, "recording_id"]].dropna()
+        r, lo, hi = cluster_bootstrap_ci(sub, _pearson("der", y), n_boot=n_boot)
         rows.append(dict(outcome=y, pearson=r, lo=lo, hi=hi,
                          mechanical="yes" if y in ("cpwer", "wder_benchmark") else "no"))
     out = pd.DataFrame(rows)
 
-    d, lo, hi = cluster_bootstrap_ci(df, diff, n_boot=n_boot)
+    sub = df[["der", "wder", "wer", "recording_id"]].dropna()
+    d, lo, hi = cluster_bootstrap_ci(sub, diff, n_boot=n_boot)
     out.attrs["contrast"] = dict(estimate=d, lo=lo, hi=hi)
     return out
 
@@ -280,9 +289,27 @@ def component_model(
     model = smf.mixedlm(f"{outcome} ~ {rhs}", d, groups=d[group])
 
     import warnings
+
+    # The random-intercept variance sits near zero because 543 of 590 recordings
+    # contribute exactly one clip (92%), leaving almost no within-recording
+    # replication to estimate it from. lbfgs then inverts a singular matrix.
+    # Try the robust optimizers before giving up — see `cluster_robust_model`,
+    # which is the companion this weak identification makes necessary.
+    res = None
+    errors = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        res = model.fit(method="lbfgs", maxiter=2000)
+        for method in ("lbfgs", "bfgs", "cg", "powell"):
+            try:
+                res = model.fit(method=method, maxiter=2000)
+                break
+            except Exception as exc:  # LinAlgError, and whatever else optimizers raise
+                errors.append(f"{method}: {type(exc).__name__}")
+    if res is None:
+        raise RuntimeError(
+            "mixed model failed under every optimizer (" + "; ".join(errors) + "). "
+            "With 92% singleton recordings the random intercept is weakly "
+            "identified — use cluster_robust_model() instead.")
 
     coef = pd.DataFrame({
         "coef": res.params, "se": res.bse, "z": res.tvalues, "p": res.pvalues,
@@ -293,6 +320,66 @@ def component_model(
     return ModelResult(outcome=outcome, coefficients=coef, n_obs=int(res.nobs),
                        n_groups=d[group].nunique(), formula=rhs,
                        converged=bool(res.converged))
+
+
+def cluster_robust_model(
+    df: pd.DataFrame,
+    outcome: str = "wder_excess",
+    fixed: tuple[str, ...] = COMPONENTS,
+    covariates: tuple[str, ...] = ("overlap_ratio", "num_speakers"),
+    categorical: tuple[str, ...] = ("dataset_type",),
+    interactions: tuple[str, ...] = (),
+    group: str = "recording_id",
+) -> ModelResult:
+    """OLS with standard errors clustered on ``recording_id``.
+
+    The companion to :func:`component_model`, and on this corpus the more
+    defensible of the two.
+
+    CLAUDE.md decision 5 requires mixed effects, on the correct reasoning that
+    1,164 clips from 590 recordings makes independence false. But the data does
+    not support a random intercept well: **543 of 590 recordings (92%) contribute
+    exactly one clip**, so there is almost no within-recording replication to
+    estimate a variance component from. The MLE lands on the boundary and the
+    optimizer inverts a singular matrix — which is what the model failing *is*,
+    not a numerical accident to be worked around.
+
+    Cluster-robust OLS solves the same problem — non-independence within
+    recordings — without estimating a variance component. It is consistent with
+    singleton clusters, and it makes the same correction to standard errors that
+    motivated decision 5 in the first place.
+
+    Report both where the mixed model converges. Where it does not, this is the
+    result, and the reason belongs in §4.6 rather than in a footnote: the source
+    paper's design treats clips as independent, and the honest correction here is
+    clustering, not a random intercept the data cannot identify.
+    """
+    import statsmodels.formula.api as smf
+
+    terms = list(fixed) + list(covariates)
+    if "der" in terms and set(COMPONENTS) & set(terms):
+        raise ValueError(
+            "der and its components are collinear by construction "
+            "(miss + false_alarm + confusion == der). Model the components alone.")
+
+    need = terms + [outcome, group] + [c for c in categorical if c]
+    d = df.dropna(subset=[c for c in need if c in df.columns]).copy()
+    d = _standardize(d, [t for t in terms if t in d.columns])
+
+    rhs = " + ".join(terms
+                     + [f"C({c})" for c in categorical if c in d.columns]
+                     + list(interactions))
+    res = smf.ols(f"{outcome} ~ {rhs}", data=d).fit(
+        cov_type="cluster", cov_kwds={"groups": d[group]})
+
+    coef = pd.DataFrame({
+        "coef": res.params, "se": res.bse, "z": res.tvalues, "p": res.pvalues,
+        "ci_lo": res.conf_int()[0], "ci_hi": res.conf_int()[1],
+    })
+    return ModelResult(outcome=outcome, coefficients=coef, n_obs=int(res.nobs),
+                       n_groups=d[group].nunique(),
+                       formula=rhs + "   [OLS, SE clustered on " + group + "]",
+                       converged=True)
 
 
 def rank_components(res: ModelResult) -> pd.DataFrame:
