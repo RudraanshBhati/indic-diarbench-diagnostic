@@ -12,8 +12,11 @@ __pycache__/
 # data artifacts — regenerate with the pipeline, don't commit
 data/*.parquet
 data/audio_cache/
-reports/figures/*.png
-reports/figures/*.pdf
+
+# Figures ARE committed. They are regenerable in principle, but only from the
+# parquets above, which are not — so whoever is writing the manuscript cannot
+# rebuild them. 2 MB for the set is a fair price for the handoff being complete.
+#   uv run python scripts/make_figures.py
 
 # keep small, reviewable artifacts
 !data/reference_stats.csv
