@@ -8,13 +8,81 @@ Read this fully before writing any code.
 
 **The novelty is the framework (§4), not a new recognition architecture.** The baseline stays frozen across all analyses. Never "improve the model" to make numbers look better — that destroys the study.
 
-## STATUS — read this first (updated 2026-08-25)
+## STATUS — read this first (updated 2026-09-06)
 
-**Stages 0, 1, 2 COMPLETE. Stage 5 robustness COMPLETE (2 languages).**
-**Stage 3 is the live work item.**
+**All analysis stages COMPLETE. The manuscript is written. The live work item is
+one experiment: swapping in a strong ASR (Qwen3-ASR) on Hindi.**
 
-Branch `stage1-inference`. All inference is done and on disk — no GPU work is
-pending.
+Branch `stage1-inference`, pushed through `131b597`. All inference is on disk.
+
+### The one thing to do next
+
+Re-run the cascade on **Hindi** with **Qwen3-ASR-1.7B** substituted for
+IndicConformer, diarization frozen, exactly as the WhisperX swap was done.
+
+Why this and nothing else: every robustness test so far spans WER 32–66 — "bad to
+worse". WhisperX turned out *weaker* than the baseline (Hindi WER 65.80 vs 42.94),
+so the question a reviewer asks first — does propagation hold when recognition is
+good? — is unanswered. Qwen3-ASR covers Hindi (30 languages, Apache-2.0, 1.7B fits
+the 4070) and predicts timestamps natively, so no separate forced aligner is
+needed. Hindi is our best-covered language: 94 clips, 64 recordings, 10.7 h.
+
+Build it as a **new system in its own venv**, never in the main one, following the
+`.venv-whisperx` pattern documented below. Success criterion is not a better
+number: it is whether DER→WDER stays near +0.75 and confusion still dominates.
+
+### Manuscript
+
+`Beyond_Benchmark_Scores_Diarization_ASR_Error_Propagation.docx` in the repo root
+is the current draft — **untracked in git, and it was open in Word at last check**
+(a `~$` lock file exists; close Word before regenerating). ~14,500 words, 11
+embedded figures, 13 tables. It was rebuilt on 2026-09-06 from the Stage-0-era
+draft, which had described the study as unexecuted and carried empty reporting
+templates for results we now have.
+
+Regenerate with the scripts in the session scratchpad (`build_paper.py`,
+`part2.py`, `part3.py`, `part4.py`, `runner.py`) — **these are outside the repo
+and will be lost.** If the document needs to survive as reproducible artifact,
+move them into `scripts/` first.
+
+### Literature check — done 2026-09-06, and it changed one claim
+
+The core contributions survive external scrutiny. Two do not survive unamended:
+
+- **The duration-weighting finding is partly pre-empted.** `BER: Balanced Error
+  Rate for Speaker Diarization` (arXiv:2211.04304) already proposes a
+  segment-level error rate on exactly our reasoning — "errors in short utterances
+  or segments tend to be overwhelmed by longer ones". **Cite it, and narrow the
+  claim**: what is ours is the extension to the *downstream propagation taxonomy*
+  (E4 41.19% by count vs 15.06% by duration on speaker-attributed error), not the
+  general insight about duration weighting. The manuscript currently calls §6.6
+  "the result with the widest scope" — that overclaims and must be softened.
+- **DI-cpWER is not ours.** von Neumann et al., `Word Error Rate Definitions and
+  Algorithms for Long-Form Multi-talker Speech Recognition` (arXiv:2508.02112)
+  proposes it. Our contribution is the independent corroboration against the
+  oracle (6.44 vs 5.94 pp). Add the citation.
+
+Still novel after checking: the component regression (RQ2 — the intuition that
+confusion dominates is asserted in industry blogs, never measured), the
+oracle causal decomposition, the segment-level E1–E4 taxonomy, the WDER
+measurement floor, and the WDER-definition discrepancy in the benchmark.
+
+**No open joint diarization+ASR system exists for Indian languages.** Checked:
+MOSS-Transcribe-Diarize 0.9B (joint, Apache-2.0, but only Urdu among South Asian
+in its verified language list) and NVIDIA Sortformer (English-trained, caps at 4
+speakers — our corpus averages 3.97 with 406 clips at 5+, and its ASR partner
+Parakeet has no Indic). This absence is worth one sentence in the paper. Do not
+spend more time hunting; the Sarvam API validation already supplies a joint
+reference point.
+
+**Process warning.** During that literature check, WebFetch returned a confident
+summary claiming arXiv:2508.02112 had already published our WDER floor finding,
+with a quoted sentence attributed to its Section 4. Reading the PDF showed **zero
+occurrences** of "WDER", "floor" or "segmentation density" — the summary was
+fabricated. Verify every literature claim against primary text before acting on
+it.
+
+### Prior status (2026-08-25) — all still true
 
 | system | clips | wall | RTF | scored to |
 |---|---|---|---|---|
@@ -45,21 +113,25 @@ WDER measurement artifact.
 diarization costs **+0.34 WER (0.7%)** but **+8.01 WDER (59.5%)**. Intervention,
 not correlation.
 
-**§4.4 taxonomy**, 98,537 segments (7,602 zero-word excluded, 7.7%):
-E1 9.67% / E2 45.28% / E3 2.10% / E4 42.94% by count; 18.18 / 65.63 / 0.85 / 15.34
-duration-weighted. Pure attribution error (E3) is rare; **compound failure (E4)
-dominates**. Conditional: P(speaker wrong | ASR correct) 17.5%, P(speaker wrong |
-ASR wrong) 46.7% — the two failures co-occur, ~2.7x.
+**§4.4 taxonomy**, 98,537 segments (7,602 zero-word excluded, 7.7%; 90,935
+classified): E1 **9.71%** / E2 **47.03%** / E3 **2.06%** / E4 **41.19%** by count;
+18.18 / 65.92 / 0.84 / 15.06 duration-weighted. Pure attribution error (E3) is
+rare; **compound failure (E4) dominates**. Conditional: P(speaker wrong | ASR
+correct) 17.5%, P(speaker wrong | ASR wrong) 46.7% — the two failures co-occur,
+~2.7x. (These are the post-tie-break-fix values; anything quoting E4 42.94 or
+E1 9.67 predates that fix and is wrong.)
 
 **The overlap cliff** (graded, not the any-touch flag): speaker-correct 75% /
 84% / 75% / **28%** across none / touch / partial / heavy. With perfect
 diarization the heavy stratum is **99.81%**, so the collapse is entirely
 diarization's doing.
 
-**Duration-weighting hides the failures** — E4 is 42.9% by count but 15.3% by
-duration, concentrated in short segments (76% at 1 word → 12% at 10+). The
-benchmark paper reports everything duration-weighted. This is the strongest
-argument for the contribution and belongs in the abstract.
+**Duration-weighting hides the failures** — E4 is **41.19%** by count but
+**15.06%** by duration, concentrated in short segments (~72% at 1 word → ~12% at
+10+). The benchmark paper reports everything duration-weighted. Strong, but see
+the literature check above: the general insight is pre-empted by BER
+(arXiv:2211.04304) and only the extension to the downstream taxonomy is ours.
+Cite BER and phrase accordingly.
 
 ### What is done
 
@@ -77,14 +149,21 @@ argument for the contribution and belongs in the abstract.
 
 ### What is next, in order
 
-1. **Run Stage 3 as a deliverable.** `stats.py` exists but its outputs are still
-   ad-hoc. Needed: the mixed-effects models with the `recording_id` random
-   intercept, clustered CIs on *every* headline number, and the §6.3 standardized
-   component ranking — all on **floor-corrected** WDER.
-2. **`src/figures.py`** — none of the docx's 9 figures exist.
-3. **§7 case studies** — 6–10 qualitative cases from `segment_alignment.parquet`
-   via `scripts/export_clip.py`, one per failure mechanism.
-4. **§2 Related Work + §2.6 gap table, and the §4.1 schematic** — pure writing.
+1. **The Qwen3-ASR swap on Hindi** — see "The one thing to do next" above.
+2. **Fix the two citations** the literature check surfaced: cite BER
+   (arXiv:2211.04304) and narrow §6.6; cite von Neumann et al.
+   (arXiv:2508.02112) for DI-cpWER.
+3. **fig01** is a matplotlib placeholder. The framework schematic deserves a
+   hand-drawn vector version; the placeholder has the stages right and serves as
+   a spec.
+4. **Move the manuscript build scripts into `scripts/`** if the document is to be
+   a reproducible artifact rather than a one-off.
+
+Done and committed since the last status: Stage 3 as a deliverable
+(`scripts/run_stats.py` → `reports/stage3_*.csv`), all 11 figures
+(`src/figures.py`, `scripts/make_figures.py`), the §7 case studies
+(`scripts/case_studies.py` → `reports/case_studies.md`), §2 Related Work and the
+§2.6 gap table (in the manuscript), and `docs/WRITING_HANDOFF.md`.
 
 ### Deprioritized, with reasons
 
