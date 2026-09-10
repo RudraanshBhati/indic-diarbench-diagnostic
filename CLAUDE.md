@@ -8,13 +8,17 @@ Read this fully before writing any code.
 
 **The novelty is the framework (§4), not a new recognition architecture.** The baseline stays frozen across all analyses. Never "improve the model" to make numbers look better — that destroys the study.
 
-## STATUS — read this first (updated 2026-08-25)
+## STATUS — read this first (updated 2026-08-27)
 
-**Stages 0, 1, 2 COMPLETE. Stage 5 robustness COMPLETE (2 languages).**
-**Stage 3 is the live work item.**
+**All stages COMPLETE. A full manuscript draft exists.**
+`Beyond_Benchmark_Scores_Diarization_ASR_Error_Propagation.docx` at the repo root
+carries all ten sections plus references. `docs/WRITING_HANDOFF.md` is the
+authority on what may and may not be claimed — **read it before writing prose.**
 
-Branch `stage1-inference`. All inference is done and on disk — no GPU work is
-pending.
+All inference is done and on disk; no GPU work is pending. The numbers below are
+the *current* ones, verified against `reports/stage3_*.csv` and the manuscript.
+An earlier revision of this section carried pre-bugfix figures; if you find a
+number here that disagrees with the manuscript, the manuscript and the CSVs win.
 
 | system | clips | wall | RTF | scored to |
 |---|---|---|---|---|
@@ -37,29 +41,41 @@ DER and cpWER land inside the published eight-system spread (DER sits between AW
 DER→WER **+0.413**, DER→WDER **+0.885 raw / +0.755 corrected**. The difference
 r(DER,WDER) − r(DER,WER) = **+0.472, 95% CI [+0.408, +0.543]**.
 
-**RQ2**: speaker confusion dominates — confusion→WDER **+0.891** corrected, vs
-miss **+0.086** and FA **+0.335**. Miss's apparent effect was almost entirely the
-WDER measurement artifact.
+**RQ2**, standardized OLS coefficients on floor-corrected WDER, SEs clustered on
+`recording_id` (`reports/stage3_component_ranking.csv`):
+confusion **+0.0920** [+0.0883, +0.0957] p<1e-16; miss **+0.0048** [−0.0001,
++0.0097] p=0.057; FA **+0.0030** [−0.0015, +0.0075] p=0.188. Confusion dominates
+by ~20x. **The control is the argument**: refit on speaker-agnostic WER and the
+ranking *inverts* (FA +0.0338 first, confusion +0.0188 third).
+As correlations: confusion→WDER +0.891 corrected, miss +0.086, FA +0.335.
 
-**The causal decomposition** (oracle vs baseline, identical ASR and audio):
-diarization costs **+0.34 WER (0.7%)** but **+8.01 WDER (59.5%)**. Intervention,
-not correlation.
+**The causal decomposition** (oracle vs baseline, identical ASR and audio), paired
+per-clip differences with recording-clustered CIs:
+WER **+0.64 pp [−0.01, +1.29] — includes zero**; cpWER **+6.90 pp [+5.74, +8.10]**;
+WDER **+8.73 pp [+7.84, +9.67]**, 59.5% of the baseline value. Intervention, not
+correlation. DI-cpWER independently puts diarization's share of cpWER at +6.44 pp
+against the oracle's +5.94 pp pooled the same way.
 
-**§4.4 taxonomy**, 98,537 segments (7,602 zero-word excluded, 7.7%):
-E1 9.67% / E2 45.28% / E3 2.10% / E4 42.94% by count; 18.18 / 65.63 / 0.85 / 15.34
-duration-weighted. Pure attribution error (E3) is rare; **compound failure (E4)
-dominates**. Conditional: P(speaker wrong | ASR correct) 17.5%, P(speaker wrong |
-ASR wrong) 46.7% — the two failures co-occur, ~2.7x.
+**§4.4 taxonomy**, 90,935 classified segments (7,602 zero-word excluded, 7.7% of
+98,537):
+E1 **9.71%** / E2 **47.03%** / E3 **2.06%** / E4 **41.19%** by count;
+18.18 / 65.92 / 0.84 / 15.06 duration-weighted. Pure attribution error (E3) is
+rare; **compound failure (E4) dominates**. Conditional: P(speaker wrong | ASR
+correct) 17.5%, P(speaker wrong | ASR wrong) 46.7% — the two failures co-occur,
+~2.7x. Propagation is co-occurrence, not handoff.
 
-**The overlap cliff** (graded, not the any-touch flag): speaker-correct 75% /
-84% / 75% / **28%** across none / touch / partial / heavy. With perfect
-diarization the heavy stratum is **99.81%**, so the collapse is entirely
-diarization's doing.
+**The overlap cliff** (graded, not the any-touch flag): speaker-correct
+75.42% / 83.58% / 75.33% / **28.24%** across none / touch / partial / heavy. With
+perfect diarization the heavy stratum is **99.81%**, so the collapse is entirely
+diarization's doing. The `confusion × overlap` interaction is significant and
+**negative** (−0.0037, p=0.012) — saturation, the opposite of the pre-registered
+H3. `confusion × condition` is **null** (p=0.70, 0.74).
 
-**Duration-weighting hides the failures** — E4 is 42.9% by count but 15.3% by
-duration, concentrated in short segments (76% at 1 word → 12% at 10+). The
+**Duration-weighting hides the failures** — E4 is 41.19% by count but 15.06% by
+duration, concentrated in short segments (~72% at 1 word → ~12% at 10+). The
 benchmark paper reports everything duration-weighted. This is the strongest
-argument for the contribution and belongs in the abstract.
+argument for the contribution and is in the abstract. The general point about
+duration weighting is Liu and Yu's [46]; ours is its effect one stage downstream.
 
 ### What is done
 
@@ -72,19 +88,28 @@ argument for the contribution and belongs in the abstract.
   `data/segment_alignment.parquet` and `…_oracle.parquet`, 98,537 rows each.
 - **Stage 3 code**: `src/stats.py` — cluster bootstrap, the §6.2 contrast,
   mixed-effects `component_model`, `wder_floor_correction`, per-family CIs.
-- 126 tests pass (`tests/test_align.py` is new, 39 of them).
+- **Stage 3 deliverables**: `scripts/run_stats.py` → `reports/stage3_*.csv`
+  (contrast, component ranking, correlations, interactions, by-family,
+  cluster-robust and mixed models).
+- **Figures**: `scripts/make_figures.py` → all 11 in `reports/figures/`, PNG+PDF.
+- **§7 case studies**: `scripts/case_studies.py` → `reports/case_studies.md`,
+  8 mechanisms, each selected by a filter fixed in code *before* inspection.
+- **The manuscript**: complete draft, all ten sections and 46 references.
+- 128 tests pass.
 - Scoring chain validated against Sarvam's API on **two** language families.
 
 ### What is next, in order
 
-1. **Run Stage 3 as a deliverable.** `stats.py` exists but its outputs are still
-   ad-hoc. Needed: the mixed-effects models with the `recording_id` random
-   intercept, clustered CIs on *every* headline number, and the §6.3 standardized
-   component ranking — all on **floor-corrected** WDER.
-2. **`src/figures.py`** — none of the docx's 9 figures exist.
-3. **§7 case studies** — 6–10 qualitative cases from `segment_alignment.parquet`
-   via `scripts/export_clip.py`, one per failure mechanism.
-4. **§2 Related Work + §2.6 gap table, and the §4.1 schematic** — pure writing.
+1. **`fig01_framework`** is a matplotlib placeholder. It has the stages right and
+   serves as a spec, but the manuscript needs a proper vector schematic.
+2. **Manuscript polish and venue formatting.** The prose is complete; nothing in
+   it is blocked on analysis.
+3. Optional, and explicitly out of scope for this paper: the overlap-threshold
+   intervention (§8 extension) and replication with a genuinely strong recognizer
+   — the single most valuable follow-up per §10.
+
+**Do not re-run inference.** Everything is on disk. Scoring, stats, figures and
+cases are CPU-only and regenerate in minutes; see §7 of the writing handoff.
 
 ### Deprioritized, with reasons
 
@@ -97,16 +122,36 @@ argument for the contribution and belongs in the abstract.
   in all 22 languages), but it is a §8 extension. Close the diagnostic analysis
   first. Tune on `data/splits.csv` dev only, ship as a *separate* system.
 
-### Open items
+### Claims discipline — the part most likely to sink the paper
 
-- ~~Second validation language~~ **DONE 2026-08-25: Tamil, 20 clips, 0.89 h.**
-  cpWER 47.02 vs published 48 — the chain reproduces on a second family. It also
-  **refuted** the earlier "their WDER is the variant" claim; see the WDER section
-  below. Sarvam credits are now spent.
-- **NeMo Sortformer** gate-calibration system is still unbuilt, so the Stage 1
-  gate is a range check. The Sarvam validation substitutes for it in practice.
-- **WhisperX** robustness system (Stage 5). Install via `--extra whisperx` in a
-  SEPARATE env — see the environment warnings.
+`docs/WRITING_HANDOFF.md` §4 is the full list. The ones that bite hardest:
+
+- **Never say what the benchmark's WDER *is*.** We know it is not El Shafey's.
+  Eight candidate definitions were tested and none fits both language cells. An
+  earlier draft claimed it was a WER-derived variant on Hindi evidence alone and
+  **Tamil refuted it**. Never compare our WDER to theirs numerically.
+- **Cluster-robust OLS is primary, not mixed effects.** 543 of 590 recordings
+  (92%) contribute one clip, so the random intercept is weakly identified and the
+  MLE hits the boundary. Both are fitted and agree (confusion 0.0920 vs 0.0915);
+  §4.6 must state the substitution rather than make it silently.
+- **Our ASR is weak and not representative** (WER 51.85; oracle 51.51, so it is
+  the model, not segmentation). Absolute E-class shares partly reflect
+  IndicConformer — the **conditional** probabilities are the robust reading.
+- **The strong-ASR case is untested.** WhisperX is *worse* than IndicConformer
+  (Hindi 65.80 vs 42.94), so robustness spans "bad to worse".
+- **Do not re-present DER's Miss/FA/Confusion decomposition as our contribution** —
+  that is the benchmark's Table 3. Ours is the per-clip decomposition related to
+  downstream error.
+
+### Settled, do not reopen
+
+- **Second validation language** — DONE: Tamil, 20 clips. cpWER 47.02 vs
+  published 48; the chain reproduces on a second family. Sarvam credits spent.
+- **NeMo Sortformer** was never built and is no longer wanted; the Sarvam
+  validation replaced it. The Stage 1 gate stands as a range check plus that
+  external validation.
+- **WhisperX** ran; coverage is 2 usable languages, not 13. Install via
+  `--extra whisperx` in a SEPARATE env — see the environment warnings.
 
 ### Environment gotchas that will bite you
 
@@ -439,22 +484,38 @@ Their `DatasetSummary.csv` (referenced in §5 for language-wise near-vs-far-fiel
 
 ```
 src/
+  constants.py      # fixed bins, thresholds, script ranges — all set a priori
+  env.py            # .env / token loading; never logs a value
   data.py           # HF loading, clip metadata, segment extraction
   rttm.py           # reference + hypothesis RTTM construction, overlap computation
   normalize.py      # Indic text normalization, tag stripping, script detection
   corpus_stats.py   # §3.2-3.6: distributions, overlap ratio, code-mixing index
-  asr_diarize.py    # §3.7: run baseline + robustness systems
-  score.py          # §5: DER(+Miss/FA/Confusion), WER, cpWER, WDER — per clip
+  asr_diarize.py    # §3.7: BaselineCascade, OracleDiarizationCascade
+  whisperx_system.py# §3.7: WhisperXCascade (separate venv — see warnings)
+  score.py          # §5: DER(+components), WER, CER, cpWER, DI-cpWER, WDER
   align.py          # §4.3 segment-level alignment, §4.4 E1-E4 taxonomy
-  stats.py          # §4.5-4.6: correlation, mixed-effects regression, bootstrap CIs
+  stats.py          # §4.5-4.6: bootstrap, contrast, component model, floor correction
   figures.py        # all figures
-data/
+scripts/
+  download_dataset.py   run_inference.py      score_stage1.py
+  build_alignment.py    run_stats.py          make_figures.py
+  case_studies.py       export_clip.py        make_splits.py
+  validate_with_sarvam.py  compare_decoders.py
+data/                          # all parquet is gitignored; regenerate, don't commit
   reference_stats.csv       # published per-language stats, for gates
+  splits.csv                # dev/test split for any future tuning — dev only
   clip_meta.parquet         # one row per clip, no model involved
-  clip_scores.parquet       # one row per (clip, system)
-  segment_alignment.parquet # one row per (clip, system, reference segment)
-notebooks/
-reports/figures/
+  clip_scores*.parquet      # one row per (clip, system)
+  segment_alignment*.parquet# one row per (clip, system, reference segment)
+  hyp/                      # raw system hypotheses — the expensive artifacts
+reports/
+  figures/                  # 11 figures, PNG + PDF, committed
+  stage3_*.csv              # every Stage 3 table, committed
+  case_studies.md           # §7, eight mechanisms
+docs/
+  WRITING_HANDOFF.md        # what we may and may not claim — read before writing
+  paper_reconciliation.md   # the argument against the benchmark's WDER
+  deferred_downstream_study.md
 ```
 
 ## Schemas
