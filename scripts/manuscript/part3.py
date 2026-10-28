@@ -203,7 +203,7 @@ H("6. Results")
 P("Results are presented in the order the analysis was gated: the parsing validation that "
   "licenses every subsequent number (§6.1), the external validation of the scoring chain "
   "(§6.2), then the propagation findings (§6.3–6.5), then two findings about measurement "
-  "practice that emerged from the analysis itself (§6.6–6.7), then robustness (§6.8).")
+  "practice that emerged from the analysis itself (§6.6–6.8), then robustness (§6.9).")
 
 H("6.1 Corpus Audit and the Parsing Gate", 2)
 P("The corpus ships no RTTM, so reference timelines are reconstructed from the annotation "
@@ -385,11 +385,16 @@ P("Diarization contributes essentially nothing to recognition accuracy and the m
   "attribution error. This is the strongest form of the paper's central claim, and it is "
   "not available from correlation: the same recognizer given perfect boundaries transcribes "
   "no better, which means the words it gets wrong were never a segmentation problem.")
-P("An independent estimate agrees. Diarization-invariant cpWER, which reassigns each "
-  "hypothesis utterance to whichever reference speaker minimises error, places the "
-  "diarization share of cpWER at +6.44 pp against the oracle's +6.90 pp. The two methods "
-  "are unrelated — one is metric-internal, one is an intervention — and they now agree "
-  "within half a point.")
+P("An independent estimate agrees. Diarization-invariant cpWER (DI-cpWER) was proposed by "
+  "von Neumann et al. [45]: it reassigns each hypothesis utterance to whichever reference "
+  "speaker minimises error, so its gap to cpWER reflects what speaker confusion costs. We "
+  "compute it with the greedy approximation introduced in that same work. Pooled over the "
+  "corpus, DI-cpWER puts the diarization share of cpWER at +6.44 pp, against +5.94 pp for "
+  "the oracle intervention pooled the same way. Table 9 reports the oracle as a mean of "
+  "per-clip differences (+6.90 pp), which is the estimator its interval belongs to; the "
+  "pooled figure is the like-for-like comparison here. The metric is not our contribution — "
+  "the corroboration is. The two estimates are methodologically unrelated, one "
+  "metric-internal and one an intervention, and they agree within half a point.")
 
 H("6.6 Duration Weighting Conceals Where Failures Occur", 2)
 P("The taxonomy is where the analysis stops being a re-description of the aggregate.")
@@ -412,7 +417,7 @@ P("Two findings follow. The first concerns mechanism. Pure attribution failure �
   "of the time; conditional on the recognizer being wrong, 46.7%. Propagation on this "
   "corpus is not a clean handoff of one stage's error into the next, but the co-occurrence "
   "of both failures on the same difficult segments.")
-P("The second concerns reporting practice, and it is the result with the widest scope. "
+P("The second concerns reporting practice. "
   "Compound failure is 41.19% of segments by count and 15.06% by duration. The gap is not "
   "noise: failure concentrates on short utterances, with E4 running roughly 72% on "
   "one-word segments against 12% on segments of ten words or more. Duration weighting — "
@@ -420,6 +425,13 @@ P("The second concerns reporting practice, and it is the result with the widest 
   "utterances almost no weight. A corpus in which two of every five utterances fail "
   "completely can therefore be reported, entirely correctly by prevailing convention, as "
   "one in which fewer than one in six do.")
+P("The general point is not ours. Liu and Yu [46] make it directly for diarization metrics, "
+  "observing that errors in short utterances or segments tend to be overwhelmed by longer "
+  "ones, and propose a segment-level Balanced Error Rate in response. What this section adds "
+  "is the consequence one stage downstream: the same weighting decision governs the "
+  "speaker-attributed failure taxonomy, where it is the difference between reporting that "
+  "two in five utterances fail and that fewer than one in six do. The insight about duration "
+  "weighting is established; its effect on propagation analysis is what we measure.")
 P("This matters beyond bookkeeping because the discounted utterances are not incidental. "
   "34.8% of reference utterances in this corpus are under one second, and they are "
   "backchannels and acknowledgements — the turn-taking signals that make a conversational "
@@ -462,13 +474,68 @@ P("The consequence beyond this study is more general. Any comparison of WDER acr
   "that the confound exists and is not currently controlled anywhere in the literature we "
   "are aware of.")
 
-H("6.8 Robustness to the Choice of Recognizer", 2)
+H("6.8 A Third Measurement Artifact: the Parenthetical Gloss", 2)
+P("The same class of problem appears once more, this time in the reference rather than in a "
+  "metric, and it is worth reporting for the same reason: it is invisible in the aggregate "
+  "and it inflates a headline number by an amount no one has accounted for.")
+P("As described in §3.6, the released transcript merges the annotation protocol's two "
+  "formats into one field by writing the native-script word followed by its English "
+  "original in parentheses. Parentheses are not brackets, so normalisation drops them as "
+  "punctuation and the gloss survives as an additional reference token — one that no "
+  "recognizer in this study, and none of the eight published systems, ever emits. Across "
+  "the corpus these tokens are 12.29% of the reference and are scored wrong in exactly "
+  "100.00% of cases in all 22 languages. The exactness is the diagnostic: an acoustic error "
+  "rate is never exactly one, and a quantity that is tells you it is not measuring "
+  "acoustics. Kashmiri, whose annotators used no glosses, is unaffected and serves as an "
+  "internal control.")
+TABLE("Table 12. Effect of removing parenthetical glosses from the reference. Pooled over "
+      "1,164 clips. The raw column is retained as primary because it is what the published "
+      "table was computed against; the stripped column is the corrected absolute value.",
+      ["Metric", "Raw reference (primary)", "Gloss-stripped", "Difference"],
+      [["WER", "51.85", "45.06", "-6.79"],
+       ["cpWER", "57.64", "52.13", "-5.51"],
+       ["CER", "44.00", "31.43", "-12.57"],
+       ["DER", "23.74", "23.74", "0.00"],
+       ["WDER", "13.45", "13.06", "-0.39"]],
+      bold_rows=(3, 4))
+P("Two properties make this reportable rather than merely a defect to fix quietly. The "
+  "first is that it does not touch the study's conclusions. DER uses no text at all. WDER "
+  "scores only the aligned chunks the recognizer got right or substituted, and a gloss "
+  "token is always a deletion, so it can never be scored directly; recomputing it rather "
+  "than assuming as much, it moves from 13.45 to 13.06, the residue being alignment shifts "
+  "around the removed token. On the Hindi subset the DER-to-WDER correlation moves from "
+  "+0.825 to +0.828 and confusion-to-WDER from +0.944 to +0.949. Every propagation result "
+  "in this paper is a function of those two families and is unchanged.")
+P("Re-running the full segment alignment against the stripped reference confirms the same "
+  "for the taxonomy. Compound failure, the headline class, moves from 41.19% to 40.68% and "
+  "attribution-only failure from 2.06% to 2.57%. The E1/E2 boundary shifts further — "
+  "successful segments from 9.71% to 14.25%, recognition-only failures from 47.03% to "
+  "42.50% — because segments judged incorrect solely on gloss tokens become correct, which "
+  "means the successful-segment share used elsewhere in this paper is conservative rather "
+  "than optimistic. The conditional probabilities move in the direction that strengthens "
+  "the co-occurrence claim of §6.6, not away from it: the probability that the speaker is "
+  "wrong given the recognizer succeeded falls from 17.5% to 15.30%, and given it failed "
+  "rises from 46.7% to 48.90%, widening the ratio from 2.7 to 3.2. Speaker attribution by "
+  "overlap stratum is unchanged to two decimal places, as it must be, since attribution "
+  "involves no text.")
+P("The second is that the reference implementation behind the published benchmark evidently "
+  "does the same thing. Scoring the commercial system's own API output through our "
+  "pipeline reproduces its published per-language cpWER only when the glosses are counted — "
+  "28.81 against a published 31 for Hindi and 46.31 against 48 for Tamil, where stripping "
+  "the glosses gives 18.55 and 31.72. That system emits no Roman-script tokens at all. We "
+  "therefore keep the raw field as the primary scoring target, so that our numbers remain "
+  "commensurable with the published ones, and report the corrected values alongside. It "
+  "also retracts a caveat we had expected to make: our WER-family metrics are not scored "
+  "against a harder reference than the published systems were, because they are scored "
+  "against the same one.")
+
+H("6.9 Robustness to the Choice of Recognizer", 2)
 P("The propagation estimates describe one cascade. To test whether the conclusions are "
   "properties of the phenomenon or of IndicConformer, we substituted Whisper large-v3 with "
   "wav2vec2 forced alignment, holding the diarizer fixed. We verified that the diarization "
   "output is bit-identical between the two systems — same segments, same boundaries, same "
   "speaker labels — so the comparison isolates the recognizer.")
-TABLE("Table 12. Robustness. Identical clips, identical diarization (DER 22.37 in both), "
+TABLE("Table 13. Robustness. Identical clips, identical diarization (DER 22.37 in both), "
       "different recognizer and different word-timing mechanism.",
       ["Relationship", "Cascade baseline", "WhisperX"],
       [["DER -> WER", "+0.443", "+0.209"],
@@ -503,7 +570,7 @@ P("One further caveat on this robustness test. Whisper is not stronger than Indi
   "from poor to worse. It establishes that the conclusions are not artifacts of one model, "
   "but it does not establish what happens with a genuinely strong recognizer.")
 
-H("6.9 Language and Code-Mixing (RQ5)", 2)
+H("6.10 Language and Code-Mixing (RQ5)", 2)
 P("All cross-lingual analysis is near-field only. Figure 9 gives the per-language "
   "diagnostic profile.")
 FIGURE("fig09_language_heatmap",

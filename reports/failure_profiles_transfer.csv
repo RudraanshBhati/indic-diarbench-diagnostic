@@ -1,0 +1,13 @@
+component,feature_set,held_out,r2_held_out
+miss,hyp_only,language,0.5375247355417071
+miss,hyp_only,dataset_type,0.19094081488908587
+miss,hyp_uncertainty,language,0.6132235810949118
+miss,hyp_uncertainty,dataset_type,0.18284587032244626
+false_alarm,hyp_only,language,0.13632811912515796
+false_alarm,hyp_only,dataset_type,-1.2647199957561868
+false_alarm,hyp_uncertainty,language,0.20615925897731147
+false_alarm,hyp_uncertainty,dataset_type,-0.33249650513567874
+confusion,hyp_only,language,0.4579601987173685
+confusion,hyp_only,dataset_type,0.2369308657549093
+confusion,hyp_uncertainty,language,0.5682702336245535
+confusion,hyp_uncertainty,dataset_type,0.5121956635723599

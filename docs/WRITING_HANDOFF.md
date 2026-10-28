@@ -167,7 +167,7 @@ Every qualitative claim survives, and the contrast widens.
 
 ---
 
-## 3. The three findings that most justify publication
+## 3. The four findings that most justify publication
 
 **(a) Duration-weighted reporting hides the failures.** E4 is 41.2% by segment
 count and 15.1% by duration. Failures concentrate on short utterances — E4 runs
@@ -186,7 +186,39 @@ confounded**, the benchmark's Figure 2 included. Correcting it collapsed
 miss→WDER from +0.331 to +0.086 — an effect we would otherwise have reported that
 does not exist.
 
-**(c) The benchmark's WDER is not the metric it cites.** Their Table 3 gives
+**(c) A third of our apparent recognition error is annotation convention.** The
+released transcript merges the paper's *two* annotator formats into one field as
+a parenthetical gloss — `टाइम(time)`, `டோன்(Tone)ல`. Our normalizer did not treat
+`(` as a bracket, so each gloss became a second reference token that no
+recognizer emits: **12.29% of all reference tokens, wrong exactly 100.00% of the
+time in all 22 languages.** Stripping them moves WER 51.85 → 45.06, cpWER 57.64 →
+52.13, CER 44.00 → 31.43. Kashmiri, which uses no glosses, moves 0.00 pp and is
+the control.
+
+Two things make this reportable rather than merely embarrassing. First, **the
+benchmark scored the raw field too** — Sarvam's own API reproduces their
+published cpWER only with glosses counted (Hindi 28.81 vs 31, Tamil 46.31 vs 48),
+so our numbers are computed exactly as theirs are and stay comparable; raw
+remains primary for that reason. Second, **it changes nothing that matters**:
+DER is untouched (23.74 → 23.74, no text), and WDER scores only
+`equal`/`substitute` chunks while a gloss is always a *deletion*, so WDER moves
+only 13.45 → 13.06 and the correlations are unchanged to three decimals. The
+taxonomy, re-run corpus-wide against the stripped reference
+(`build_alignment.py --strip-gloss`), moves E4 **41.19% → 40.68%** and E3 2.06% →
+2.57%, while E1 rises 9.71% → 14.25% and E2 falls 47.03% → 42.50%. The
+conditional probabilities move the *right* way — 17.5% → 15.30% given ASR
+correct, 46.7% → 48.90% given ASR wrong, widening the co-occurrence ratio from
+2.7x to 3.2x. The overlap cliff is unchanged to two decimals. Report it in §6.8
+beside the WDER floor; it is the same species of finding.
+
+Quote the corpus figures above, not the Hindi ones — Hindi's raw E4 is 41.11%,
+close enough to the corpus 41.19% to be mistaken for it.
+
+This **retracts** the old claim that our cpWER is "scored against a strictly
+harder reference and biased upward" relative to their Table 3. It is not. Do not
+repeat it.
+
+**(d) The benchmark's WDER is not the metric it cites.** Their Table 3 gives
 Sarvam 5.9% speaker confusion; their Figure 2 gives WDER 34–39%. Incompatible
 under El Shafey (their reference [18]). We validated our chain against Sarvam's
 own API — cpWER within 1 point on **two** language families (Hindi 30.31 vs 31,

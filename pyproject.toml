@@ -9,7 +9,13 @@ requires-python = ">=3.11,<3.12"
 # Installs on the M4 Mac with no CUDA / no compiler toolchain.
 dependencies = [
     "datasets>=3.0",
-    "huggingface-hub>=0.28",
+    # Upper bound is load-bearing, not tidiness. transformers 4.x declares
+    # `huggingface-hub<1.0`, and IndicConformer's remote code requires
+    # transformers 4.x. Without this bound a resolution that does not include the
+    # `gpu` extra — `uv run` with no extras will do it — installs hub 1.x, after
+    # which `import transformers` and `import pyannote.audio` both raise in the
+    # main venv while everything else keeps working. Observed, then pinned.
+    "huggingface-hub>=0.28,<1.0",
     "pyarrow>=17",
     "pandas>=2.2",
     "numpy>=1.26",
@@ -74,6 +80,29 @@ whisperx = [
     "whisperx>=3.1",
     "faster-whisper>=1.0",
 ]
+# Qwen3-ASR robustness system (the strong-ASR case) is deliberately NOT an extra.
+#
+# It needs transformers>=5.13 while the frozen baseline's IndicConformer ships
+# `trust_remote_code` written against the 4.x API, so the two are genuinely
+# unsatisfiable together. Expressing that as an extra — even with a
+# `[tool.uv] conflicts` entry — puts transformers 5.x into uv's universal
+# resolution, and the first `uv run` afterwards resolved the main venv's
+# huggingface-hub past transformers 4.x's ceiling. The pins live here as a
+# comment precisely because there must be nothing here to sync.
+#
+#     uv venv .venv-qwen3 --python 3.11
+#     uv pip install --python .venv-qwen3 \
+#         --index-url https://download.pytorch.org/whl/cu128 torch
+#     uv pip install --python .venv-qwen3 "transformers>=5.13" accelerate \
+#         soundfile librosa numpy pandas pyarrow tqdm jiwer python-dotenv
+#
+# The torch line must name the CUDA index ALONE. Passing PyPI as an extra index
+# resolves the win_amd64 CPU-only wheel (118 MiB vs 2.6 GiB) and inference falls
+# to CPU with no error — verified while building this environment.
+#
+# No pyannote here: the system re-transcribes the baseline's STORED turns, so
+# diarization is identical by construction and this interpreter never loads a
+# diarizer. That also keeps onnxruntime and torchaudio out of it entirely.
 # Independent re-implementations, used only to cross-check our scorers against a
 # second opinion (scripts/crosscheck_metrics.py). Kept out of the core so the
 # analysis environment never depends on them.

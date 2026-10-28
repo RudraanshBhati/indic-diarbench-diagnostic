@@ -247,6 +247,24 @@ def build_system(name: str, device: str):
         from whisperx_system import WhisperXCascade
 
         return WhisperXCascade(device)
+    if name == "qwen3":
+        # Must be the .venv-qwen3 interpreter — see src/qwen3_system.py. It needs
+        # transformers>=5.13, which IndicConformer's remote code cannot run under.
+        from qwen3_system import Qwen3Cascade
+
+        return Qwen3Cascade(device)
+    if name == "qwen3_oracle":
+        # Supplies the qwen3 system's own WDER floor; the IndicConformer oracle's
+        # floor does not transfer across recognizers. Same interpreter as qwen3.
+        from qwen3_system import Qwen3OracleCascade
+
+        return Qwen3OracleCascade(device)
+    if name == "diarizen":
+        # Second diarizer. Turns come from scripts/run_diarizen.py (its own
+        # interpreter); only the frozen ASR runs here.
+        from stored_diar_system import StoredDiarizationCascade
+
+        return StoredDiarizationCascade(device)
     raise ValueError(f"unknown system: {name}")
 
 

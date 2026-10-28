@@ -1,0 +1,6 @@
+perturbation,n_fit,ari_vs_reported
+gmm instead of k-means,1161,0.25903520551126974
+raw scale (no sqrt),1161,0.6921313287783979
+one clip per recording,590,0.47927270422375245
+single-clip recordings only,543,0.46305068932708193
+recording-level clustering,590,0.3911886751873361

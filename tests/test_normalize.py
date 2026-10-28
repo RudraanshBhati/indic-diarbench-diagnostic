@@ -14,8 +14,63 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from normalize import (  # noqa: E402
-    code_mixing_index, normalize, strip_tags, token_script,
+    code_mixing_index, gloss_spans, normalize, strip_gloss, strip_tags,
+    token_script,
 )
+
+
+# --------------------------------------------------------------------------- #
+# Parenthetical glosses (§9)
+#
+# The reference writes the native-script word followed by its English original in
+# parentheses. `normalize` does NOT strip these — the raw field is what the
+# benchmark paper scored, and our numbers must stay comparable — so the split is
+# pinned here as intended behaviour, and `strip_gloss` is pinned beside it.
+# --------------------------------------------------------------------------- #
+
+def test_normalize_leaves_gloss_in_place_as_two_tokens():
+    """Regression guard on the PRIMARY metric: this must not silently change."""
+    assert normalize("उस टाइम(time) के") == "उस टाइम time के"
+
+
+def test_strip_gloss_keeps_native_word():
+    assert strip_gloss("उस टाइम(time) के") == "उस टाइम के"
+    assert normalize(strip_gloss("उस टाइम(time) के")) == "उस टाइम के"
+
+
+def test_strip_gloss_handles_infixed_gloss_without_splitting_the_word():
+    """Tamil infixes the gloss: டோன்(Tone)ல is ONE word with a case suffix.
+
+    Removing the span must insert no separator, or one spoken word becomes two
+    reference tokens — the very artifact this function exists to remove.
+    """
+    assert strip_gloss("டோன்(Tone)ல") == "டோன்ல"
+    assert len(normalize(strip_gloss("டோன்(Tone)ல")).split()) == 1
+
+
+def test_strip_gloss_handles_digits_and_hyphenated_spans():
+    assert strip_gloss("सात-आठ(7-8) साल") == "सात-आठ साल"
+    assert strip_gloss("ஃபிரெஞ்ச்-ஃப்ரைஸ(French-Fries) பத்தி") == "ஃபிரெஞ்ச்-ஃப்ரைஸ பத்தி"
+
+
+def test_strip_gloss_is_a_noop_without_parentheses():
+    """Kashmiri uses no glosses at all; its WER must be unchanged by this."""
+    text = "ییہ چھُ اکھ مثال"
+    assert strip_gloss(text) == text
+
+
+def test_strip_gloss_empty_and_unmatched():
+    assert strip_gloss("") == ""
+    assert strip_gloss("अधूरा (bracket") == "अधूरा (bracket"
+
+
+def test_gloss_spans_recovers_the_romanized_variant():
+    assert gloss_spans("उस टाइम(time) के राइटिंग्स(writings)") == ["time", "writings"]
+
+
+def test_strip_gloss_does_not_touch_square_bracket_convention():
+    """The [ ] convention is separate and is handled by strip_tags, not here."""
+    assert strip_gloss("hello [world]") == "hello [world]"
 
 
 def test_strip_tags_removes_annotator_markers():

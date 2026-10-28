@@ -8,28 +8,617 @@ Read this fully before writing any code.
 
 **The novelty is the framework (§4), not a new recognition architecture.** The baseline stays frozen across all analyses. Never "improve the model" to make numbers look better — that destroys the study.
 
+## REFRAME — read this before the status below (2026-10-07)
+
+**The paper's direction changed. `MIKE.docx` (repo root) is now the authority on
+structure**, superseding `Indic_DiarBench_Diagnostic_Paper_Structure.docx` and the
+title above. Everything measured below still holds and is the foundation; what
+changed is what the paper claims on top of it.
+
+Working title: *When Speaker Errors Become Recognition Errors: Uncertainty-Aware
+Discovery and Prediction of Diarization Failure Regimes in Multilingual Indian
+Speech.* Three additions to the diagnostic study: failure **regimes**, a model
+that **predicts** per-clip ASR degradation, and **SHAP** explanation — plus, if
+it earns its place, diarizer **uncertainty** as a reference-free predictor.
+
+**Decided: one paper, two stages.** Stage 1 (regimes + prediction + SHAP) is done
+from on-disk results. Stage 2 tests whether pyannote's own uncertainty improves
+the reference-free model. If it does not, drop "Uncertainty-Aware" from the title
+and report it as a negative result — do not tune until it works.
+
+**"ASR degradation" means ΔcpWER / ΔWDER, never ΔWER.** Per clip, baseline minus
+oracle. ΔWER is noise at clip level (mean +0.64 pp, sd 5.7 pp; no feature set
+reaches R² 0.16) and is carried as a **control**. `MIKE.docx` says "WER/cpWER";
+the paper must not promise WER prediction.
+
+**New code, all on the frozen baseline — nothing re-scored, nothing re-tuned:**
+
+| file | what |
+|---|---|
+| `src/features.py` | three feature tiers (`DIAR_ERROR`, `REF_CONV`, `HYP_ONLY`) and the targets |
+| `src/degradation.py` | grouped CV, feature-set comparison, paired ΔR², out-of-fold SHAP |
+| `src/regimes.py` | clustering on the error profile, with stability and separation checks |
+| `src/uncertainty.py` | summaries of pyannote's posterior and embedding margins (pure numpy) |
+| `scripts/build_features.py` | → `data/clip_features.parquet` (1,161 clips; 3 single-speaker dropped) |
+| `scripts/run_degradation.py` | → `reports/degradation_*.csv`, `reports/regimes_*.csv` |
+| `scripts/extract_diar_uncertainty.py` | GPU, `.venv`: re-runs pyannote only → `data/diar_uncertainty/` |
+| `scripts/build_uncertainty_features.py` | → `data/clip_uncertainty.parquet` |
+
+**A fourth interpreter, `.venv-ml`** (xgboost, shap, sklearn; no torch). Modelling
+runs there: `.venv-ml/Scripts/python.exe scripts/run_degradation.py`. Same reason
+as the other side-envs — nothing new goes into `.venv`. `tests/test_degradation.py`
+skips itself in `.venv`.
+
+### Stage 1 results (grouped 5×5 CV by `recording_id`, untuned, CIs clustered)
+
+ΔcpWER, boosted model: DER alone R² **0.36**; components **0.63**; components +
+conversation shape **0.75**; system output only (no reference) **0.40**.
+Severe-clip (≥10 pp) AUROC 0.83 / 0.93 / 0.95 / 0.76.
+
+- Decomposing DER: **+0.26 R²** [0.18, 0.37]. Conversation shape on top: **+0.12**
+  [0.08, 0.16]. Speaker-count error: nothing. The reference is worth **+0.35**.
+- **Ridge matches the trees** (0.74 vs 0.75). The relationship is close to linear;
+  do not credit the ML model for it.
+- SHAP: confusion carries **44%**; nothing else exceeds 9%. Overlap pushes the
+  prediction *down* given confusion — the same saturation as the negative
+  `confusion × overlap` interaction below.
+- **The code-mixing effect is mostly the gloss artifact.** CMI is the #3 feature
+  for raw ΔcpWER (6.6%) and #8 against the gloss-stripped target (3.1%). Do not
+  report CMI as a driver of degradation on the raw target alone.
+
+**(Superseded — see "Follow-ups" below: these regimes are not robust.)**
+**Regimes: four, by a rule fixed in advance** (largest k with bootstrap ARI ≥
+0.80). Ordered by cost: benign (+1.2 pp ΔcpWER, 314 clips) / miss-dominated
+near-field (+3.9, 377) / many-speaker under-clustering (+8.2, 269) / false alarm
++ confusion, far-field-heavy (+19.8, 201). Two cautions that belong in the paper:
+silhouette is **0.252**, on the line between separated modes and a stable slicing
+of a continuum; and the many-speaker regime comes from only **40 recordings**
+(six supply 15–17 clips each).
+
+### Stage 2 result — uncertainty helps, modestly; the reference still dominates
+
+Extraction ran on all 1,164 clips (`data/diar_uncertainty/`, ~3 h wall with the
+GPU shared). **Every clip's re-run turns are bit-identical to the stored
+baseline, 1,164/1,164**, so the uncertainty describes the scored timeline.
+
+ΔcpWER, boosted, reference-free: system output only **0.40** → with uncertainty
+**0.47**. Paired ΔR² **+0.076 [0.039, 0.117]**; same on ΔWDER (+0.075) and the
+gloss-stripped target (+0.078); null on the ΔWER control (+0.019, CI spans 0).
+Severe-clip AUROC 0.76 → 0.80.
+
+- **The largest gain is in transfer across recording conditions**: held-out
+  condition R² **0.04 → 0.36**. Output-shape features are condition-specific;
+  uncertainty is not. Held-out language: 0.38 → 0.45.
+- **It does not close the gap.** The reference is still worth **+0.27** over the
+  uncertainty-aware model, and that model is **not** significantly better than
+  DER alone (+0.108, CI [−0.001, 0.237]). Do not write that uncertainty
+  "replaces" or "approximates" the reference.
+- **Here the trees do matter**: uncertainty-only is 0.20 linear vs 0.35 boosted —
+  the opposite of the reference-based sets.
+- Top reference-free features: speaker-balance entropy, closest-centroid
+  distance, speech fraction, mean assignment margin, posterior entropy.
+  `unc_unembeddable_frac` is identically zero on this corpus — a dead feature;
+  drop it from any table.
+
+Honest reading for the title: "uncertainty-aware" is defensible as *a
+significant, condition-robust reference-free signal*, not as the headline.
+
+### Follow-ups, 2026-10-07 — one result that changes the paper
+
+**The regimes do not survive stress-testing. Do not present them as discrete
+failure modes.** They passed the pre-set bootstrap rule (ARI 0.83), which only
+shows the *same recipe on resampled recordings* agrees with itself. Changing the
+recipe or the sample (`regimes.robustness` -> `reports/regimes_robustness.csv`):
+
+| perturbation | ARI vs reported |
+|---|---|
+| GMM instead of k-means | **0.26** |
+| raw scale, no sqrt | 0.69 |
+| one clip per recording | **0.48** |
+| single-clip recordings only (543) | 0.46 |
+| recording-level clustering | 0.39 |
+
+And the label carries no information the components lack: regime alone R² 0.24
+against 0.63 for the three continuous components, and added to them
+**ΔR² −0.000 [−0.005, +0.005]**. The error profile is a continuum; k-means cuts
+it reproducibly but arbitrarily. `MIKE.docx` §4.5 / §6.3 and the title's
+"Discovering Diarization Failure Regimes" need to become either "a continuum,
+with these cuts as a descriptive device" or be dropped. The component-level
+story (confusion dominates, miss does not) is the robust version of the same
+idea and should carry that section.
+
+**Segment-level uncertainty** (`src/segment_uncertainty.py`,
+`scripts/run_segment_uncertainty.py`; 90,935 segments, outcome = speaker wrong,
+word-weighted; 14.4% of words misattributed):
+
+- Posterior entropy alone: AUROC **0.815** pooled, **0.751** within-clip.
+  Reviewing the most uncertain 10% of words finds **37%** of misattributed words
+  (20% -> 60%, 30% -> 73%). Same order as Chowdhury et al.'s 30% at 10%, but on
+  a word-attribution outcome rather than diarization error.
+- **It is mostly segment length and overlap in disguise.** Reference length +
+  overlap fraction: AUROC 0.865. Uncertainty signals: 0.836. Both: 0.874.
+  Added value **+0.010 [0.004, 0.016]** — real, tiny.
+- The honest framing: length and overlap come from the *reference*; uncertainty
+  recovers nearly all of what they know (0.836 vs 0.865) *without* one.
+- Useless on one-word segments (within-clip AUROC 0.44), where 77% of words are
+  misattributed anyway; best on 10+ word segments (0.68).
+- Budgets must be in **words**. By segment count the same signal looks like
+  chance (11% found at 10%), because uncertain segments are short.
+
+**Triage** (`degradation.triage` -> `reports/degradation_triage.csv`): review
+the riskiest clips first, budget in words, damage = excess cpWER word errors.
+At a 10% budget random catches 10%, a perfect ranking 43%. DER alone 33%;
+components 38%; components + conversation shape **40%** (92% of the possible
+gain). Reference-free: 34% without uncertainty, **30% with it** — uncertainty
+improves R² but **not** the ranking of the costliest clips (level at 20%,
+slightly ahead at 30%). Do not claim uncertainty improves triage.
+
+### The continuous error profile — what replaces the regimes
+
+`src/error_profile.py`, `scripts/run_error_profile.py` -> `reports/profile_*.csv`.
+User decision 2026-10-07: do this instead of discrete regimes.
+
+**What a point of each error costs** (OLS on the three components jointly,
+points of degradation per point of error, CIs clustered by recording):
+
+| component | ΔcpWER | ΔWDER |
+|---|---|---|
+| confusion | **+1.19** [1.11, 1.28] | **+1.04** [0.99, 1.08] |
+| miss | **−0.39** [−0.51, −0.28] | −0.15 [−0.24, −0.07] |
+| false alarm | +0.03 [−0.25, 0.29] | +0.10 [−0.15, 0.33] |
+
+- **A point of confusion costs a little over a point of cpWER.** Consistent with
+  the published reasoning that confusion hits two speakers (Boeddeker et al.),
+  and it is the first measurement of it we know of.
+- **Miss is negative, and that needs its explanation every time it is quoted.**
+  It does not mean missing speech helps. The target is degradation *relative to
+  the oracle*, and missed speech here is mostly overlapped speech (the system
+  finds 76% of reference overlap) which the single-speaker ASR cannot transcribe
+  even with perfect boundaries. So the oracle loses those words too, and the gap
+  closes. Read it as "miss costs nothing *that better diarization alone would
+  recover*", which is a statement about the cascade, not about miss in general.
+  **Checked, not assumed:** miss correlates +0.68 with overlap ratio, and adding
+  overlap ratio to the fit moves miss from −0.39 to **−0.03** while confusion
+  stays at 1.23. The negative sign is overlap. Report miss as ≈ 0 with overlap
+  controlled, and show the uncontrolled −0.39 only alongside that.
+- **False alarm is the cautionary example.** Raw, degradation climbs from 2.7 to
+  15.7 points across its range; with confusion held fixed the cost is zero.
+  It travels with confusion (far-field) and does no damage of its own.
+- **Shape**: confusion is flat up to ~4% and then close to linear (top bin: 28%
+  confusion -> 30 points). No saturation within the observed range.
+- **The cost of confusion falls as the conversation gets harder**: 1.49 per point
+  at <5% overlap vs 1.01 at >20%; 1.35 with 2 speakers vs 0.99 with 5+; 1.36
+  far-field vs ~1.1 elsewhere. Same saturation as the negative
+  `confusion × overlap` interaction.
+- Axes: PC1 (41% of profile variance) is miss + under-counted speakers and barely
+  relates to damage (r = +0.20); PC2 (33%) is false alarm + confusion and carries
+  it (r = +0.60). **The largest direction of variation is not the costly one.**
+- Continuum evidence: best silhouette 0.30; mixture BIC still improving at k = 7,
+  no elbow; worst-case agreement with a second algorithm 0.26.
+
+### Revision after review — 2026-10-22 (camera-ready due 2026-10-31)
+
+Reviews asked for: data-splitting detail, significance tests, generalisability
+across languages and recognizers, reproducibility, recent references all cited,
+high-resolution figures, deeper interpretation tied to RQs/hypotheses, a defence
+of the method, strict Springer format, "main content 12–15 pages". The guidelines
+PDF the user supplied is for **AIST-2026** (10–12 pages, ≤50 refs, abstract ≤250
+words without first person or citations, vector figures, no page numbers or
+hyperlinks) — which limit applies was not settled.
+
+`.venv-ml/Scripts/python.exe scripts/run_revision_stats.py` -> `reports/revision_*.csv`
+(`src/significance.py`: CR1 cluster-robust OLS, bootstrap p, Holm, Wald F).
+Camera-ready text: `scripts/manuscript_lncs/content_camera.py`, built with
+`build.py --content content_camera.py --template springer_base.docx --out Camera_Ready.docx`
+(Springer's own Word styles; `springer_base.docx` comes from the AIST-supplied
+splnproc1703.docm via `make_template_base.py`, running heads removed); citations are
+`[@key]`, numbered by first use, and the build fails on any cited-but-missing or
+listed-but-uncited reference. Vector figures in `camera_ready_figures/`.
+
+- **Significance**: 17 headline tests, Holm-adjusted; 10 significant. Every
+  "no cost" claim is non-significant after adjustment (within-clip miss
+  p = 0.049 raw, 0.34 Holm — quote both if quoting it).
+- **The price of confusion is NOT the same in every language**: within clips,
+  Indo-Aryan 1.36 [1.27, 1.45] vs Dravidian 0.96 [0.87, 1.05], F = 31.3.
+  **Recognition quality explains it**: price falls by 0.18 per 10 points of
+  oracle WER (interaction −1.82 [−2.07, −1.58]): 1.62 at 30% WER, 1.26 at 50%,
+  0.89 at 70% (observed 26–75%). With WER in the model the Dravidian gap is
+  +0.03 [−0.08, 0.14]; small residual family difference p = 0.02. Gloss-stripped:
+  −1.42 [−1.70, −1.14]. Mechanism: a word already misrecognised costs cpWER
+  whether or not its speaker is right.
+- **Attribution (WDER) per point of confusion is similar across recognizers** on
+  identical diarization: IndicConformer 1.09 vs WhisperX 1.18 (124 Hindi+Urdu
+  clips, 66 recordings); IndicConformer 1.06 vs Qwen3 1.00 (37 Hindi clips, only
+  7 recordings). So: the WDER price generalises; the cpWER price scales with WER.
+- Main content of the camera-ready ends on page 13 (~12.6 pages), 15 pages with
+  30 references.
+
+### Second diarizer on ALL 22 languages — 2026-10-09 (supersedes "Hindi only" below)
+
+`pwsh scripts/run_diarizen_all.ps1` (detached; logs in `logs/diarizen_all/`):
+diarize 96.8 h in 244 min (RTF 0.044), transcribe 2 h 50 min, 0 failed clips.
+Hindi turns were reused from the earlier run.
+
+**The within-clip confusion cost replicates corpus-wide, n = 1,161 clips / 590
+recordings**: (DiariZen − pyannote) per clip, ΔcpWER on Δcomponents:
+confusion **1.20 [1.12, 1.28]**, ΔWDER **1.10 [1.07, 1.14]**; miss 0.16
+[−0.01, 0.30] and false alarm 0.25 [−0.11, 0.58], no detectable cost. Against
+1.19 [1.11, 1.28] from pyannote across clips. This is the strongest result in
+the study: same audio, recognizer and reference, only the diarizer changes.
+
+| pooled, % | DER | miss | FA | conf | WER | cpWER | WDER |
+|---|---|---|---|---|---|---|---|
+| pyannote 3.1 | 23.74 | 11.39 | 2.90 | 9.46 | 51.86 | 57.64 | 13.45 |
+| DiariZen | 18.42 | 11.16 | 2.89 | 4.37 | 50.46 | 51.58 | 9.33 |
+| oracle | 0 | 0 | 0 | 0 | 51.51 | 51.70 | 5.44 |
+
+- **A natural experiment by accident**: DiariZen leaves miss (11.4 -> 11.2) and
+  false alarm (2.90 -> 2.89) untouched and halves confusion. cpWER falls 6.1
+  points, WER 1.4.
+- DiariZen's cpWER is again **below the oracle's** (51.58 vs 51.70), corpus-wide.
+- **Across clips**, DiariZen's own confusion slope is lower: 0.77 [0.58, 0.94].
+  Its remaining confusion sits in the hard, overlapped clips where the price is
+  lower (the saturation in `profile_confusion_by.csv`). Quote the within-clip
+  1.20 as the estimate; the across-clip number is confounded by which clips
+  confusion lands in.
+- **Transfer** (`transfer_crossfit`: grouped folds, trained on pyannote clips of
+  other recordings, needed because no recording is left uncovered): reference-
+  based ΔcpWER R² 0.32 [0.17, 0.45] on DiariZen vs 0.75 on pyannote, with a
+  *lower* absolute error (4.0 vs 4.5 points, bias ≈ +1). Reference-free fails
+  outright (R² −0.86); DER alone −0.15. Output-shape features are
+  diarizer-specific — now on 1,161 clips, not 94.
+
+### Second diarizer: DiariZen — Hindi only so far (2026-10-08)
+
+**A fifth interpreter, `.venv-diarizen`** (Python 3.10, torch 2.1.1+cu121), with
+DiariZen and its pyannote 3.1.1 fork vendored under `third_party/DiariZen`
+(both gitignored). Checkpoint `BUT-FIT/diarizen-wavlm-large-s80-md`
+(CC-BY-NC — research use only; say so in the paper). WavLM segmentation + VBx
+clustering, config as shipped. Chosen because `speaker-diarization-community-1`
+is gated for this HF account and Sortformer caps at 4 speakers.
+
+Two-step, because it cannot share an interpreter with IndicConformer:
+
+```
+.venv-diarizen/Scripts/python.exe scripts/run_diarizen.py --languages Hindi --batch-size 16
+.venv/Scripts/python.exe scripts/run_inference.py --system diarizen --languages Hindi
+.venv/Scripts/python.exe scripts/score_stage1.py --system diarizen --languages Hindi --out data/clip_scores_diarizen.parquet
+.venv-ml/Scripts/python.exe scripts/build_features.py --system diarizen
+.venv-ml/Scripts/python.exe scripts/run_second_diarizer.py --system diarizen
+```
+
+**`score_stage1.py` defaults `--out` to `data/clip_scores.parquet` — the
+baseline's file. Always pass `--out` for any other system.**
+
+**The shipped batch size (32) does not fit a 12 GB card.** It fills VRAM, Windows
+pages it to system memory, and RTF goes from 0.05 to 1.0 with the GPU at 98%
+utilisation and 79 W. Batch 16 runs at RTF 0.05 in 10.5 GB. Output at batch 8
+was compared with batch 32 on three clips: identical turns, boundary difference
+exactly 0.0. `src/stored_diar_system.py` inherits `BaselineCascade.run`, so the
+ASR half is the baseline's code path and the existing oracle is a valid floor.
+
+Hindi, 94 clips / 64 recordings, same ASR, same audio:
+
+| | DER | miss | FA | conf | WER | cpWER | WDER |
+|---|---|---|---|---|---|---|---|
+| pyannote 3.1 | 22.70 | 11.43 | 2.89 | 8.38 | 42.95 | 47.92 | 10.26 |
+| DiariZen | 18.05 | 10.10 | 3.43 | 4.53 | 42.08 | 42.80 | 7.57 |
+| oracle | 0 | 0 | 0 | 0 | 43.46 | 43.77 | 5.43 |
+
+**The headline: the cost of confusion replicates, under the cleanest design we
+have.** Per clip, (DiariZen − pyannote) change in degradation regressed on the
+change in each component — same audio, recognizer and reference, so nothing
+about the conversation can confound it:
+
+| | ΔcpWER per point | ΔWDER per point |
+|---|---|---|
+| confusion | **1.33** [1.13, 1.56] | **1.02** [0.89, 1.14] |
+| miss | 0.22 [−0.25, 0.72] | −0.39 [−0.84, 0.05] |
+| false alarm | 0.83 [−0.46, 1.65] | 0.83 [−0.35, 1.46] |
+
+Against 1.19 and 1.04 from pyannote across the whole corpus. Halving confusion
+(8.4 -> 4.5) is what moved cpWER by 5 points; miss and FA barely differ between
+the two systems and neither has a detectable cost.
+
+**Transfer of the predictor is partial — do not overstate it.** A model fitted on
+pyannote clips of *other recordings* predicts DiariZen's damage on Hindi with the
+same absolute error as it predicts pyannote's (MAE 0.034 vs 0.035, bias ≈ 0) but
+far lower R²: full_reference 0.53 vs 0.86, components 0.32 vs 0.80, with CIs on
+the DiariZen side that reach below zero. DiariZen leaves much less damage to
+explain (sd of ΔcpWER 0.07), so R² falls while calibration holds. **The
+reference-free model does not transfer at all** (R² −0.5): output-shape features
+are specific to the diarizer that produced them. DER alone also fails (−0.11).
+
+**DiariZen's cpWER on Hindi is *below* the oracle's** (42.80 vs 43.77), and both
+real systems beat the oracle on WER. The oracle transcribes reference utterances
+one at a time — median 1.8 s — and so gives the recognizer less context than a
+merged diarizer turn does. It is a perfect *diarization*, not an upper bound on
+the cascade. Consequence: mean ΔcpWER for DiariZen is +0.35 pp, i.e. the
+"degradation" target bottoms out near zero and goes negative for half the clips.
+State this wherever the oracle is described as a floor.
+
+Limits: one language, 64 recordings. Extending to all 22 is ~9 GPU hours
+(diarization RTF 0.05, ASR 0.03) and resumable per clip.
+
+### The reframed manuscript — first draft, 2026-10-08
+
+`Diarization_Errors_Downstream_Cost_DRAFT.docx` (repo root), built by
+`.venv-ml/Scripts/python.exe scripts/manuscript_v2/build.py` (`sections_a.py`
+§1–§4, `sections_b.py` §5–§8 + references). ~5,750 words, 11 tables, MIKE's
+eight-section outline with §4.5/§6.3 turned into the error-profile analysis and
+a negative result on regimes. `scripts/manuscript/` (the first paper) is
+untouched. Numbers are literals, as before.
+
+Open items, all marked in the file as red `[DRAFT NOTE]` paragraphs:
+- **Title** is a working one ("…Attribution Errors: Measuring and Predicting the
+  Downstream Cost…"); the user has not chosen.
+- **Authors** placeholder.
+- **References** [2], [3], [6], [13]–[19] were written from memory and need
+  checking; the rest were verified against the papers.
+- **No new figures yet.** Only fig11 from the first paper is embedded. Needed:
+  dose-response by component, feature-set comparison, transfer, length split.
+- §6.9 (DiCoW) is a stub until that run finishes.
+
+### Rule-defined failure profiles, predicted without a reference — 2026-10-08
+
+`src/profiles.py`, `scripts/run_failure_profiles.py` -> `reports/failure_profiles_*.csv`,
+`tests/test_profiles.py`. `.venv-ml`, CPU, ~5 min. The answer to "the outline
+wants regimes": **defined** from the component analysis, never called discovered.
+Rule: confusion < 4% is `low_confusion`; above it a clip is named after its
+largest DER component.
+
+- **The 4% floor is data-derived (same corpus) and checks out**: best hinge knot
+  4.5% [3.0, 8.0] for ΔcpWER, 4.0% [2.0, 5.0] for ΔWDER.
+
+| profile | clips | recordings | confusion | ΔcpWER | severe | share of damage |
+|---|---|---|---|---|---|---|
+| low_confusion | 390 | 247 | 1.6% | −0.3 | 1.5% | −1% |
+| confusion_led | 290 | 234 | 20.2% | +20.9 | 76% | **83%** |
+| miss_led | 462 | 149 | 8.9% | +4.0 | 15% | 17% |
+| false_alarm_led | 19 | 19 | 7.9% | +10.7 | 47% | 2% |
+
+- **A quarter of clips hold five-sixths of the damage.** `miss_led` is the
+  largest group and comes from only 149 recordings — the recording-concentration
+  caveat applies to it.
+- **Reference-free, the system can estimate its own errors** (boosted, grouped CV):
+  miss R² **0.64**, confusion **0.57** [0.52, 0.65], false alarm 0.28. Context
+  alone (condition + family) gives 0.03 for confusion. Confusion above the floor:
+  AUROC **0.89** [0.86, 0.92].
+- **Uncertainty earns its place here more clearly than for degradation**:
+  confusion from uncertainty alone 0.53 boosted (0.32 linear) vs 0.46 from output
+  shape, and held-out-condition transfer for confusion goes 0.24 -> **0.51**.
+  Miss and false alarm do **not** transfer across conditions (0.18, −0.33).
+- **Three-way profile classification**: accuracy 0.70, balanced accuracy **0.69**
+  [0.66, 0.72] against 0.33 prior and 0.47 context-only. 29% of confusion-led
+  clips are called miss-led. Stated plainly: the label is a thresholded version
+  of the regressions above and adds nothing to them; it exists for description.
+- The 19 false-alarm-led clips are folded into their next-largest component for
+  the classifier. That rule was changed after the first run (as its own class:
+  balanced accuracy 0.51 over four classes, zero recall on it).
+- **Routing through the estimated components does not beat predicting damage
+  directly**: ΔcpWER R² 0.43 from the three estimates vs 0.47 direct. Do not
+  claim a two-stage model helps.
+
+### The MIKE 2026 submission — 10-page LNCS cut, 2026-10-08
+
+"MIKE" is the venue: Mining Intelligence and Knowledge Exploration 2026, IIIT
+Bhubaneswar, Springer LNAI. Rules read from mike.org.in/2026: **10 A4 pages
+including figures, tables and references; double-blind; LNCS/LNAI format;
+Microsoft CMT; deadline 2026-10-09 23:59**, camera-ready 2026-11-03 / 11-09.
+
+`MIKE2026_submission.docx` (+ `.pdf`, repo root) is built in Word format by user
+decision (no LaTeX on this machine):
+
+```
+.venv-ml/Scripts/python.exe scripts/manuscript_lncs/make_fig.py   # Fig. 1, dose-response
+.venv-ml/Scripts/python.exe scripts/manuscript_lncs/build.py      # text lives in content.py
+pwsh scripts/manuscript_lncs/check_pages.ps1                      # Word's page count + PDF
+```
+
+- It is a cut of the full draft above, not a second source of numbers: 6 tables,
+  1 figure, 21 references. Section 6.3 carries the failed clustering *and* the
+  rule-defined regimes with their reference-free prediction (added the same day;
+  the feature-tier table and the triage sentence were cut to make room). SHAP and the uncertainty
+  detail are a paragraph each; DiCoW appears only as future work.
+- 2026-10-09: Section 6.5 and the abstract now use the all-language DiariZen
+  result (1.20 within clips, Table 5 corpus-wide); the "one language" limitation
+  and that future-work item are gone. Copies of the Hindi-only version are in the
+  session scratchpad only. Tables 2 and 3 sit *after* the paragraph that follows
+  them, because Word left a half-page gap when they did not fit.
+- **It sits at exactly 10 pages with about nine lines to spare.** Run
+  `check_pages.ps1` after any edit. Word does not float tables, so moving one
+  can cost half a page of white space.
+- **Anonymous by construction**: no authors, affiliation, acknowledgments or repo
+  link, and the file metadata is set to "Anonymous". Restore for camera-ready.
+- Table 2 mixes two aggregations and says so: the system rows are pooled (oracle
+  cpWER **51.70**; pooled cost WER +0.34 / cpWER +5.94 / WDER +8.01), the cost row
+  is the mean per-clip difference (+0.64 / +6.90 / +8.73), which is what the
+  intervals and the prediction target are. The full draft's Tables 2 and 3 have
+  the same mismatch without the label.
+- Reference metadata for the arXiv entries was checked against the arXiv API;
+  [2], [3], [6], [13]–[18] and [21] are still from memory.
+
+**Utterance length is a separate problem from confusion**
+(`scripts/run_length_split.py` -> `reports/length_split_*.csv`). An earlier
+summary in chat called them "the same problem seen from two sides"; the split
+says otherwise. Of what a point of clip-level confusion costs, **62% is paid
+through 10+ word utterances and 0.6% through one-word ones**. The misattribution
+rate of 5+ word utterances rises ~1.1 points per point of confusion; that of
+one-word utterances does not rise at all (slope −0.40 [−0.62, −0.16]) — they are
+wrong 77% of the time regardless, 56% even with no overlap. Confusion is long
+turns given to the wrong person; lost interjections are something else that DER
+barely sees.
+
+### Which recognizers / techniques are worth testing next — checked 2026-10-08
+
+Model-card facts read from the HF API and READMEs, benchmark numbers from the PDF.
+
+- **No open recognizer beats IndicConformer on Indian languages.** Voice of India
+  (arXiv:2604.19151, Apr 2026), WER on Hindi: IndicConformer **8.2**, omniASR
+  LLM-7B 13.7, omniASR LLM-1B 14.9; IndicConformer is ahead in almost every
+  language and is in their top tier with Sarvam and Gemini 3 Pro. With Qwen3 and
+  Whisper already tried, **swapping in another single-speaker recognizer is not
+  worth GPU time.** Our WER of ~43 on Hindi is the conversations (overlap,
+  far-field, short turns), not a weak model. This retires "our ASR is weak" as
+  the reading of the high WER — say that it is a hard corpus instead.
+- **DiCoW v3.3** (`BUT-FIT/DiCoW_v3_3`, CC-BY-4.0, 3.6 GB, Whisper
+  large-v3-turbo base): target-speaker ASR *conditioned on the diarization*,
+  built to transcribe one speaker through overlap. Designed around DiariZen.
+  Trained on English (AMI, NOTSOFAR, LibriMix); authors report multilingual
+  ability is retained. This is the one that changes the mechanism: our cascade
+  cannot recover overlapped or short interjected speech even with perfect
+  boundaries, and this is the open method aimed at exactly that. Risk: Whisper
+  translated Telugu/Malayalam to English here — Hindi and Urdu were fine.
+- **VibeVoice-ASR** (`microsoft/VibeVoice-ASR`, MIT, ~9B params, 17 GB): joint
+  diarization + ASR + timestamps, Hindi in its language list (Tamil is not).
+  Would give a joint-system row. **Does not fit 12 GB** unquantized.
+- omniASR: Apache-2.0, 1,600+ languages, LLM-1B needs ~6 GB — runnable, but
+  worse than IndicConformer per the benchmark above. Pingala (Shunya Labs):
+  gated, "other" licence, vendor-reported numbers only. Skip both.
+
+### Literature check for the reframe — 2026-10-07, read from the PDFs
+
+Two papers pre-empt the claim that diarizer confidence locates diarization
+errors. **Both must be cited, and neither measures any ASR outcome** (zero
+occurrences of WER / cpWER in either text):
+
+- **Chowdhury, Misra, Fuhs, Woszczyna — "Investigating Confidence Estimation
+  Measures for Speaker Diarization" (arXiv:2406.17124, Interspeech 2024).**
+  Segment-level confidence from embedding geometry; silhouette score is their
+  best method, which is the same idea as our assignment margin. AMI and a
+  doctor-patient set. Result: lowest-10%-confidence segments hold ~30% of
+  diarization errors. Evaluated as DER-vs-coverage only.
+- **Plaquet & Bredin — "On the calibration of powerset speaker diarization
+  models" (arXiv:2409.15885).** Top-label confidence of the pyannote powerset
+  model "can be used to reliably predict high-error regions". Same model family
+  as our baseline, same signal as our posterior entropy.
+
+So: *uncertainty flags diarization errors* is **not ours**. What remains ours is
+(a) the target — downstream speaker-attributed ASR degradation, measured by an
+oracle intervention, (b) clip-level prediction with held-out language and
+condition, (c) the comparison against what the reference would have told you,
+(d) 22 Indian languages. A turn-level analysis must use *misattributed words* as
+its outcome, not diarization error, or it replicates these two papers.
+
+**The "which error type hurts ASR" belief now has citable sources — both
+assert it, neither measures it.** Found in the second pass; quotes read from the
+PDFs.
+
+- **Taherian & Wang, "Multi-channel Conversational Speaker Separation via Neural
+  Diarization" (arXiv:2311.08630), §V-B.** "Of the three diarization errors …
+  the first two [missed speech, confusion] are particularly detrimental for ASR
+  … false alarm errors do not contribute to cpWER because ASR systems do not
+  generate recognition hypotheses for silent frames." Stated as reasoning to
+  justify a threshold choice on LibriCSS; no component-level measurement. (An
+  earlier search summary misattributed this sentence to arXiv:2506.05796.)
+- **Boeddeker, Cord-Landwehr, Haeb-Umbach, "Once more Diarization" (arXiv:
+  2406.03155, Interspeech 2024).** "While missed or falsely detected speech at
+  most result in errors for a single speaker, speaker confusions result in word
+  errors for two speakers." They also use an **oracle segment-level speaker
+  assignment** as a cpWER lower bound and report fixing ≥40% of confusion-caused
+  word errors on CHiME-6 / DiPCo / LibriCSS. Closest prior use of an oracle to
+  price confusion; cite beside the causal decomposition. Theirs is an oracle
+  over *labels of fixed segments*; ours replaces boundaries and labels.
+
+Our RQ2 result is the measurement these lack, and it **partly disagrees with
+Taherian & Wang**: on this corpus miss has almost no effect on attribution error
+(β +0.005, p 0.057; 2% of SHAP), and false alarm ranks *first* on WER. Frame it
+as "commonly reasoned, here measured", not as a refutation — different data,
+different ASR, and their claim is about cpWER on separated signals.
+
+Also checked:
+- **Lanzendörfer et al., "Benchmarking Diarization Models" (arXiv:2509.26177).**
+  Five systems, four datasets, en/zh/de/ja/es; "failure modes" analysis by DER
+  component — miss first, then confusion at high speaker counts. No ASR metric
+  anywhere, no Indian language, no clustering into regimes. Prior use of the
+  phrase "failure modes" for diarization; ours are data-driven and tied to cost.
+- **DISPLACE 2023 summary (arXiv:2311.12564).** For *speaker* diarization on
+  Indian code-mixed speech the miss component is the largest, as in all 22 of
+  our languages. The line "shorter duration code-mixed instances is the primary
+  source of error" is about **language** diarization — do not cite it for
+  speaker diarization, as a search summary did.
+
+**Process note, again.** Two of six search summaries in this pass attached a
+real quote to the wrong paper or the wrong task. Every citation above was
+confirmed by grepping the PDF text.
+
 ## STATUS — read this first (updated 2026-09-06)
 
-**All analysis stages COMPLETE. The manuscript is written. The live work item is
-one experiment: swapping in a strong ASR (Qwen3-ASR) on Hindi.**
+**All analysis stages COMPLETE. The manuscript is written. Two live items: the
+Qwen3-ASR swap on Hindi (running), and the parenthetical-gloss correction (found
+2026-09-06, implemented, and it retracts a documented claim — read that section
+before touching any WER number).**
+
+**Environment trap found the hard way, 2026-09-06:** `uv run` synchronises the
+project environment first, and **without the extras** it resolves the *default*
+environment. Doing that bumped `huggingface-hub` past transformers 4.x's `<1.0`
+ceiling and left `import transformers` and `import pyannote.audio` raising in
+`.venv` while everything else kept working. `pyproject.toml` now pins
+`huggingface-hub<1.0` so that exact bump cannot recur, but the rule stands:
+**always `uv run --extra gpu --extra validate …`**, never bare `uv run`. The
+manuscript build command in `scripts/manuscript/README.md` was the culprit and
+has been fixed. Do not add a `qwen3` extra to `pyproject.toml` — putting
+transformers 5.x into uv's universal resolution is what started it; the pins live
+there as a comment instead.
 
 Branch `stage1-inference`, pushed through `131b597`. All inference is on disk.
 
-### The one thing to do next
+### Qwen3-ASR — BUILT AND RUNNING (2026-09-06)
 
-Re-run the cascade on **Hindi** with **Qwen3-ASR-1.7B** substituted for
-IndicConformer, diarization frozen, exactly as the WhisperX swap was done.
+`src/qwen3_system.py`, interpreter `.venv-qwen3`, registered in
+`run_inference.py` as `qwen3` (and `qwen3_oracle`). Hindi run in progress.
 
-Why this and nothing else: every robustness test so far spans WER 32–66 — "bad to
-worse". WhisperX turned out *weaker* than the baseline (Hindi WER 65.80 vs 42.94),
-so the question a reviewer asks first — does propagation hold when recognition is
-good? — is unanswered. Qwen3-ASR covers Hindi (30 languages, Apache-2.0, 1.7B fits
-the 4070) and predicts timestamps natively, so no separate forced aligner is
-needed. Hindi is our best-covered language: 94 clips, 64 recordings, 10.7 h.
+**Diarization is identical by construction, not by verification.** WhisperX
+re-ran pyannote and we checked the timeline came out bit-identical. This system
+removes the possibility of divergence instead: it reads the **stored** baseline
+turns from `data/hyp/baseline/<Language>.parquet` and only re-transcribes them.
+DER, miss, FA and confusion are equal by identity — verified on the first clips —
+and `.venv-qwen3` never loads pyannote, torchaudio or onnxruntime at all, so none
+of the shadowing traps below can fire in it.
 
-Build it as a **new system in its own venv**, never in the main one, following the
-`.venv-whisperx` pattern documented below. Success criterion is not a better
-number: it is whether DER→WDER stays near +0.75 and confusion still dominates.
+**Two claims in the old plan were wrong; both were checked against the model
+cards rather than assumed:**
+
+- *"Predicts timestamps natively, so no separate forced aligner is needed."*
+  **False.** Qwen3-ASR emits `language <NAME><asr_text>…` — text only. Timestamps
+  need a separate checkpoint, `Qwen3-ForcedAligner-0.6B`, covering 11 languages
+  (zh, en, yue, fr, de, it, ja, ko, pt, ru, es) — **Hindi is not among them**. The
+  same aligner wall that held WhisperX to 2 of 22 languages applies here.
+  It does not block the experiment: the cascade transcribes per diarization turn,
+  so every word inherits its speaker by construction, and WDER needs word *order*
+  and *speaker*, never word *times*. Only §4.3 needs times; they are interpolated
+  within each turn (`word_time_source="interpolated_in_turn"`), so for this system
+  the E1–E4 taxonomy is **secondary and approximate** and the correlations are not.
+- *"A strong ASR, so this finally tests the good-recognition regime."* **It is not
+  strong on this corpus.** On 37 clips: WER 36.81 vs baseline 37.60 raw, and
+  **31.15 vs 30.68 gloss-stripped — no better.** Qwen3-ASR-1.7B scores 5.59 mean
+  WER on the Open ASR Leaderboard and lands level with IndicConformer here.
+  The strong-ASR question stays open, and §9 must still say so.
+
+**What it does establish** (37 clips, DER bit-identical to baseline):
+
+| | baseline | qwen3 |
+|---|---|---|
+| DER → WER | +0.637 | +0.657 |
+| DER → WDER | +0.934 | +0.914 |
+| confusion → WDER | +0.948 | +0.918 |
+| miss → WDER | +0.704 | +0.691 |
+
+Every qualitative claim survives a second independent recognizer under a *cleaner*
+control than WhisperX had. That is worth reporting even though the WER did not move.
+
+**Real headroom exists and is not ours to claim**: on identical clips,
+gloss-stripped, Sarvam's API scores **18.55** (Hindi) and **31.72** (Tamil) against
+our **30.68** and **53.26**. Our ASR is genuinely weak; that part is the model.
+
+Sizing: 10,278 merged spans, 11.07 h of span audio, RTF ~0.43 on clip duration,
+~4.5 h for Hindi. Unbatched on purpose — CLAUDE.md's own measurement shows batch
+size alone shifts 13–22% of transcripts, which §4.3 cannot absorb.
+
+Next: `qwen3_oracle` on Hindi (~4 h) for this system's **own** WDER floor. The
+floor scales with the recognizer's word counts (r = +0.680 vs WER), so the
+IndicConformer floor cannot be reused, and without it the Qwen3 correlations
+cannot be set beside the baseline's floor-corrected +0.755.
 
 ### Manuscript
 
@@ -352,7 +941,7 @@ happens with a genuinely strong ASR remains open and belongs in §9.
 
 `docs/deferred_downstream_study.md` holds an earlier spec for an LLM-downstream study (ASR errors → summarization/QA/action-item failures). It is **deferred, not cancelled** — we may return to it as an application-facing extension once the diagnostic paper lands. Two notes for whoever resumes it:
 
-- Its Track D (native vs. Romanized script) is **dead as specced**. The Romanized transcripts described in the dataset paper's annotation pipeline were **not released** — the published schema has exactly one transcript field, verified across Kashmiri, Hindi, Bengali, Tamil and Santali.
+- Its Track D (native vs. Romanized script) was recorded here as **dead as specced**, on the grounds that the Romanized transcripts "were not released". **That is now known to be wrong (2026-09-06)** — see "both reference formats DID ship" below. The published schema does have one transcript field, but it carries both formats merged as parenthetical glosses, and `normalize.strip_gloss` / `normalize.gloss_spans` recover them separately. Track D is **revived and feasible**; it was never blocked by data availability, only by our reading of it.
 - Do not interleave it with the current work. The diagnostic paper needs a frozen baseline and a clean analysis chain; bolting downstream LLM tasks on mid-stream muddies both.
 
 ## Dataset — verified, not assumed
@@ -440,20 +1029,92 @@ Still open, and where our contribution must live:
 
 **Positioning is deferred until we have our own numbers.** Do not rewrite contribution claims on speculation; produce Stage 0–3 results first, then revisit.
 
-### The reference transcript we do not have — affects every WER-family number
+### RESOLVED 2026-09-06 — both reference formats DID ship, merged into one field
 
-Their §3.2 says annotators produced **two** transcript formats (native-script, and
-a normalized form with English in Roman script) and that **both are accepted when
-computing WER**. Only one shipped. So their WER-family metrics are effectively
-`min(native, romanized)` and ours can only be `native`: **our cpWER/WER is scored
-against a strictly harder reference and is biased upward**, concentrated on
-code-mixed utterances. DER and components are unaffected (no text involved); WDER
-only weakly.
+**This section previously said the opposite. It was wrong, and the correction
+matters because it retracts a claim that was heading into §9.**
 
-Consequences: a cpWER above the published rows is *partly expected* and is not by
-itself a Stage 1 failure — diagnose with DER first, since DER is unbiased here.
-Say this explicitly in §9 and wherever cpWER meets their Table 3. Full argument
-in `docs/paper_reconciliation.md`.
+Their §3.2 says annotators produced **two** transcript formats — native-script,
+and a normalized form with English in Roman script — and that **both are accepted
+when computing WER**. This file used to conclude that only one shipped, and
+therefore that "our cpWER/WER is scored against a strictly harder reference and is
+biased upward" relative to their Table 3.
+
+Both shipped. They are merged into the single `transcript` field as a
+**parenthetical gloss**: the native-script word immediately followed by the
+English original.
+
+```
+Hindi   उस टाइम(time) के ... राइटिंग्स(writings) ... एनहांस(enhance) करते थे
+Tamil   ஃபர்ஸ்ட்(First) ... டோன்(Tone)ல ... எஸ்(Yes) மேம்(Ma'am)
+```
+
+`normalize.BRACKET_PATTERN` matches `<>`, `[]` and `{}` but **not** `()`, so the
+parentheses fell through to the punctuation pass and `टाइम(time)` was scored as
+**two** reference tokens. No recognizer emits the second one.
+
+Measured (`scripts/script_convention_gap.py` → `reports/script_convention_gap.csv`):
+
+| | |
+|---|---|
+| gloss spans, corpus | **153,463** |
+| gloss share of reference tokens | **12.29%** |
+| error rate on gloss tokens | **exactly 100.00%, all 22 languages** |
+| WER | 51.85 raw → **45.06** stripped |
+| cpWER | 57.64 → **52.13** |
+| CER | 44.00 → **31.43** |
+
+The exact 100.00% is what exposed it — a real acoustic error rate never lands
+exactly on 100. Kashmiri uses no glosses (0.38% Latin) and moves 0.00 pp, which
+is the control the script asserts on every run.
+
+**Raw stays PRIMARY, by decision.** Sarvam's own API output reproduces their
+published cpWER on two languages *only with glosses counted* (Hindi 28.81 vs 31,
+Tamil 46.31 vs 48; stripped they give 18.55 and 31.72). So the benchmark scored
+the raw field too. Our numbers are therefore **not** biased upward relative to
+theirs — they are computed the same way, which strengthens the Stage 1 gate
+rather than excusing it. Never repeat the "strictly harder reference" claim.
+
+`score.py` reports both: `wer` / `cpwer` / `cer` (raw, primary, comparable) and
+`wer_native` / `cpwer_native` / `cer_native` (gloss-stripped), via
+`normalize.strip_gloss`. `normalize()` itself is deliberately unchanged, and
+`tests/test_normalize.py` pins that with a regression test — changing it would
+silently move every published-comparable number.
+
+**What this does NOT change.** WDER scores only `equal`/`substitute` chunks and a
+gloss token is always a *deletion*, so it never enters the metric. Corpus-wide:
+DER **23.74 → 23.74** (no text involved), WDER **13.45 → 13.06**. On Hindi,
+DER→WDER +0.825 → +0.828 and confusion→WDER +0.944 → +0.949. Every headline
+claim — RQ2, the §6.2 contrast, the component ranking, the causal decomposition —
+is untouched.
+
+**Taxonomy, measured corpus-wide, not extrapolated.** Regenerate with
+`scripts/build_alignment.py --system baseline --strip-gloss` →
+`data/segment_alignment_nogloss.parquet` (90,913 classified, 22 fewer than raw
+because a few segments were gloss-only).
+
+| | raw | stripped |
+|---|---|---|
+| E1 successful | 9.71% | **14.25%** |
+| E2 ASR-only | 47.03% | 42.50% |
+| E3 attribution | 2.06% | 2.57% |
+| **E4 compound** | **41.19%** | **40.68%** |
+| P(spk wrong \| ASR correct) | 17.5% | 15.30% |
+| P(spk wrong \| ASR wrong) | 46.7% | 48.90% |
+
+**E4 moves −0.51 pp — "compound failure dominates" is unaffected**, and the
+co-occurrence ratio *strengthens* from 2.67x to 3.20x. The overlap cliff is
+unchanged to two decimals (75.42 / 83.58 / 75.32 / 28.23), as it must be: speaker
+attribution involves no text.
+
+**What it does change:** the WER-family absolutes, and the E1/E2 boundary
+(E1 +4.54 pp, E2 −4.53 pp), because segments judged "ASR wrong" purely on gloss
+tokens flip to correct. So "E1 is only 9.71%" understates success, and τ-based
+classification is mildly artifact-sensitive at the E1/E2 line — nowhere else.
+
+⚠ Earlier drafts of this section quoted **Hindi-only** figures (E4 41.11 → 40.59,
+E1 14.61 → 21.55) which read as corpus-wide because Hindi's raw E4 (41.11)
+happens to sit next to the corpus value (41.19). The table above is the corpus.
 
 ### Resolved: their "speakers per recording" means per *clip*
 

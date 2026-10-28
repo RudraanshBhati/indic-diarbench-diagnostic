@@ -39,7 +39,12 @@ all-conditions Telugu is 20.29%. Both of their figures are right; the §5 text
 just does not say it has restricted the condition. This is why our §6.7 must be
 near-field-only too.
 
-## The reference transcript we do not have
+## The reference transcript — RETRACTED AND CORRECTED (2026-09-06)
+
+> **This section previously claimed only one of the two transcript formats
+> shipped, and that our WER was therefore "biased upward" relative to their
+> Table 3. Both halves of that are wrong.** The corrected account follows; the
+> old conclusion must not be repeated anywhere.
 
 Their §3.2, annotation stage 3, states that annotators produced **two**
 transcript formats — native-script (English rendered in Indic script) and a
@@ -47,27 +52,62 @@ normalized form (English in Roman script, numerals in Arabic digits) — and tha
 "**both formats are accepted during word error rate computation** to avoid
 penalizing models that differ in output conventions."
 
-The released schema has exactly one `transcript` field. Verified across
-Kashmiri, Hindi, Bengali, Tamil and Santali; also recorded in CLAUDE.md.
+The released schema does have exactly one `transcript` field. What was missed is
+that the field **encodes both formats at once**, as a parenthetical gloss:
 
-**Consequence for the Stage 1 gate.** Their WER-family metrics are effectively
-`min(WER_native, WER_romanized)` per utterance. Ours can only be `WER_native`.
-Our cpWER is therefore scored against a strictly harder reference and is biased
-**upward** by an unknown amount, concentrated exactly on code-mixed utterances —
-the ones where the two formats diverge. So:
+```
+उस टाइम(time) के जो लेखक थे ... अपनी जो राइटिंग्स(writings) ... एनहांस(enhance) करते थे
+ஃபர்ஸ்ட்(First) வந்து ... நேச்சுரல்(Natural) டோன்(Tone)ல ... எஸ்(Yes) மேம்(Ma'am)
+```
 
-- A cpWER above the published rows is partly expected and is **not** on its own
-  evidence of a pipeline bug.
-- DER and its components are unaffected: they use no text at all.
-- WDER is affected only weakly — it conditions on words the ASR already got
-  right, and a word the model wrote in the wrong script counts as a substitution,
-  which WDER still scores.
-- This asymmetry must be stated in the paper wherever cpWER is compared to their
-  table, and it belongs in §9 Limitations.
+`टाइम` is the native-script format; `(time)` is the normalized one. Both are
+recoverable — `normalize.strip_gloss` yields the first, `normalize.gloss_spans`
+the second.
 
-The size of the bias is measurable and worth measuring: our §6.8 code-mixing
-analysis already partitions clips by CMI, so the gap between our cpWER and theirs
-should widen with CMI if this explanation is right.
+### Why it went unnoticed, and how it surfaced
+
+`normalize.BRACKET_PATTERN` handles `<>`, `[]`, `{}` but not `()`, so parentheses
+were dropped as ordinary punctuation and `टाइम(time)` became two reference
+tokens. The tell was in `reports/script_convention_gap.csv`: the error rate on
+Roman-script reference tokens came out at **exactly 100.00% in all 22
+languages**. A real acoustic error rate is never exactly 100. Kashmiri, which
+uses no glosses at all (0.38% Latin), is the control and moves 0.00 pp.
+
+Prevalence: **153,463 gloss spans, 12.29% of all reference tokens.** 97.6% of
+Roman-script reference tokens sit inside parentheses, and 10,951 of 10,956 spans
+contain nothing but Latin/neutral characters.
+
+### The retraction: our WER is NOT biased upward relative to theirs
+
+We ran Sarvam's own API and scored it both ways:
+
+| | ours, raw | ours, gloss-stripped | published |
+|---|---|---|---|
+| Hindi cpWER | **28.81** | 18.55 | **31** |
+| Tamil cpWER | **46.31** | 31.72 | **48** |
+
+The published numbers match the **raw** column on both languages. Sarvam's output
+contains 0.00% Latin tokens and zero parenthetical spans — it writes `टाइम`, like
+every other system. So the benchmark computed Table 3 against the raw field,
+glosses included, and their §3.2 "both formats are accepted" is not what those
+numbers reflect.
+
+Consequences, replacing the old ones:
+
+- Our WER-family metrics are computed **the same way theirs are**. There is no
+  relative bias to excuse a high cpWER, and the Stage 1 gate is a stronger check
+  than we thought, not a weaker one.
+- Both are inflated in **absolute** terms: WER 51.85 → 45.06, cpWER 57.64 →
+  52.13, CER 44.00 → 31.43 once glosses are stripped.
+- DER and its components remain unaffected — they use no text.
+- **WDER is essentially unaffected**, and for a sharper reason than the old text
+  gave: WDER scores only `equal` and `substitute` alignment chunks, and a gloss
+  token is always a *deletion*, so it never enters the metric at all. Measured on
+  94 Hindi clips: 10.25 → 9.98.
+
+`score.py` therefore reports both families. Raw stays primary and comparable;
+`*_native` is the corrected absolute. See CLAUDE.md for the full table of what
+does and does not move.
 
 ## Their WDER is not El Shafey's WDER — and we cannot identify what it is
 

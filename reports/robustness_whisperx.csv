@@ -1,0 +1,11 @@
+system,relation,wder_variant,r,lo,hi,n_clips
+baseline,der -> wer,wder_excess,0.5328,0.3538,0.6594,254
+baseline,der -> WDER,wder_excess,0.7316,0.6741,0.82,254
+baseline,confusion -> WDER,wder_excess,0.8966,0.8664,0.9272,254
+baseline,miss -> WDER,wder_excess,0.1605,-0.0564,0.3149,254
+baseline,false_alarm -> WDER,wder_excess,0.2831,0.1181,0.4279,254
+whisperx,der -> wer,wder,0.3348,0.1531,0.4773,254
+whisperx,der -> WDER,wder,0.5196,0.2294,0.7015,254
+whisperx,confusion -> WDER,wder,0.525,0.3462,0.6565,254
+whisperx,miss -> WDER,wder,0.2938,-0.1455,0.5465,254
+whisperx,false_alarm -> WDER,wder,0.0834,-0.0662,0.3121,254

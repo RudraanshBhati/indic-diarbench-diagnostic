@@ -8,7 +8,7 @@ P("Quantitative estimates say how much and under what conditions; they do not sh
   "we take the one closest to the median segment duration — typical of its class rather "
   "than its most extreme member. Candidate counts are reported alongside each case, so the "
   "prevalence of each mechanism is visible and the selection is reproducible.")
-TABLE("Table 13. Failure mechanisms and their prevalence. Each case is the median-duration "
+TABLE("Table 14. Failure mechanisms and their prevalence. Each case is the median-duration "
       "match to a filter fixed a priori. The counts are themselves a result: the textbook "
       "attribution error is 0.15% of the corpus, while backchannel loss and boundary word "
       "migration are roughly 13% each.",
@@ -90,8 +90,8 @@ P("Because attribution collapses past roughly half-overlap while degrading gentl
   "bins do not isolate.")
 
 H("8.3 Implications for Evaluation Practice", 2)
-P("Two of our findings are about measurement rather than about systems, and they generalise "
-  "beyond this corpus.")
+P("Three of our findings are about measurement rather than about systems, and they "
+  "generalise beyond this corpus.")
 P("The first is that duration weighting is not a neutral aggregation choice for "
   "conversational speech. It is standard, it is defensible for comparing total "
   "transcription burden, and it systematically discounts the short utterances where "
@@ -106,7 +106,17 @@ P("The second is that WDER has a measurement floor that varies with segmentation
   "each clip's own oracle score, requires an oracle-diarization run and is therefore "
   "available to anyone evaluating a cascade, though not to anyone evaluating a black-box "
   "joint system.")
-P("A third observation is narrower but bears on reproducibility. The WDER values published "
+P("The third is that a reference transcript can carry a scoring artifact that no system "
+  "can avoid and that no aggregate reveals. This corpus merges its two annotation formats "
+  "into one field as a parenthetical gloss, and scoring that field as written charges every "
+  "recognizer for 12.29% of reference tokens it was never going to produce — the published "
+  "figures for this corpus included, since the same convention reproduces them. The general "
+  "lesson is not about parentheses. It is that a reference format designed for human "
+  "readers can encode more than one transcript, and that the error rate on the affected "
+  "tokens is diagnostic: ours was exactly 100.00% in all 22 languages, which no acoustic "
+  "process produces. Checking whether any identifiable class of reference token is failed "
+  "at exactly one is a cheap and general audit.")
+P("A fourth observation is narrower but bears on reproducibility. The WDER values published "
   "for this corpus are not reproducible under the definition their citation describes, and "
   "the inconsistency is demonstrable from the benchmark's own reported speaker-confusion "
   "figures without reference to our pipeline. We identify the problem and deliberately "
@@ -183,10 +193,10 @@ LEAD("Code-mixing measurement is automatic and imperfect.",
      "into native script, which is common in Indian conversational speech and is "
      "systematically counted as monolingual, so the CMI is a lower bound. The independent "
      "annotator bracket signal covers only 71 of 1,164 clips and is concentrated in Tamil "
-     "in-the-wild material, so it validates rather than replaces the CMI. The Romanised "
-     "transcript format described in the dataset paper was not released, so a "
-     "script-robustness contrast is not executable and our WER carries an unremovable "
-     "convention penalty.")
+     "in-the-wild material, so it validates rather than replaces the CMI. Both transcript "
+     "formats described in the dataset paper are in fact recoverable from the released "
+     "field (§3.6), so a script-robustness contrast is executable; we leave it to future "
+     "work rather than claiming it here.")
 LEAD("WER is uncalibrated.",
      "The benchmark publishes no WER, so our normalisation cannot be validated against an "
      "external reference. WER is used chiefly as the speaker-blind side of a contrast in "
@@ -217,12 +227,16 @@ P("This paper contributes that apparatus and the results of applying it. Over 1,
   "operates by co-occurrence rather than handoff: pure attribution failures are 2% of "
   "segments while compound failures are 41%, and attribution accuracy collapses from 75% "
   "to 28% once a segment is more than half overlapped.")
-P("Two results concern measurement. Failures concentrate on short utterances, so "
+P("Three results concern measurement. Failures concentrate on short utterances, so "
   "duration-weighted reporting — the field's standard — represents a corpus in which two "
-  "of every five utterances fail completely as one in which fewer than one in six do. And "
+  "of every five utterances fail completely as one in which fewer than one in six do. "
   "WDER carries a measurement floor that scales with segmentation density and overlap, "
   "which confounds cross-system comparison and which, uncorrected, would have led this "
-  "study to report an effect of missed speech that does not exist.")
+  "study to report an effect of missed speech that does not exist. And the reference "
+  "itself carries a scoring artifact — a parenthetical gloss format that charges every "
+  "system for 12.29% of tokens it cannot produce — which inflates the WER-family figures "
+  "published for this corpus without touching any attribution result. In each case the "
+  "quantity that misleads is not wrong so much as unexamined.")
 P("Four directions follow, ordered by how directly the results inform them.")
 LEAD("Overlap-aware segmentation with a threshold-shaped objective.",
      "Attribution does not degrade linearly with overlap; it holds up to roughly half "
@@ -295,6 +309,8 @@ refs = [
  '[42] M. Bain, J. Huh, T. Han, and A. Zisserman, "WhisperX: Time-accurate speech transcription of long-form audio," in Proc. Interspeech, 2023.',
  '[43] F. Landini, J. Profant, M. Diez, and L. Burget, "Bayesian HMM clustering of x-vector sequences (VBx) in speaker diarization: Theory, implementation and analysis on standard tasks," 2020.',
  '[44] A. Baevski, H. Zhou, A. Mohamed, and M. Auli, "wav2vec 2.0: A framework for self-supervised learning of speech representations," in Proc. NeurIPS, 2020.',
+ '[45] T. von Neumann, C. Boeddeker, M. Delcroix, and R. Haeb-Umbach, "Word error rate definitions and algorithms for long-form multi-talker speech recognition," IEEE/ACM Trans. Audio, Speech, Lang. Process., vol. 33, pp. 3174–3188, 2025.',
+ '[46] T. Liu and K. Yu, "BER: Balanced error rate for speaker diarization," arXiv:2211.04304, 2022.',
 ]
 for r in refs:
     p = doc.add_paragraph()

@@ -1,0 +1,18 @@
+test,estimate,p,p_holm,significant_005
+"pyannote, across clips: miss cost on d_cpwer",-0.3928725626083749,2.3818193733237376e-11,3.096365185320859e-10,True
+"pyannote, across clips: false_alarm cost on d_cpwer",0.03359474463843384,0.8061039288520497,1.0,False
+"pyannote, across clips: confusion cost on d_cpwer",1.1917753366342365,2.818527090766609e-107,3.9459379270732525e-106,True
+"pyannote, across clips: miss cost on d_wder",-0.14973226208600834,0.0005904820386739628,0.005997001499250375,True
+"pyannote, across clips: false_alarm cost on d_wder",0.1017484654885092,0.4154811322421999,1.0,False
+"pyannote, across clips: confusion cost on d_wder",1.0365601053331956,1.6327241397184477e-193,2.6123586235495164e-192,True
+"DiariZen minus pyannote, within clips: miss cost on d_cpwer",0.15521037292277612,0.049207399819935174,0.34445179873954623,False
+"DiariZen minus pyannote, within clips: false_alarm cost on d_cpwer",0.2487771433282849,0.1424238498784681,0.5696953995138724,False
+"DiariZen minus pyannote, within clips: confusion cost on d_cpwer",1.2028317401283186,1.472230209909824e-118,2.208345314864736e-117,True
+"DiariZen minus pyannote, within clips: miss cost on d_wder",-0.1443763764339522,0.06662596807347926,0.34445179873954623,False
+"DiariZen minus pyannote, within clips: false_alarm cost on d_wder",-0.0317518496741088,0.8738341335461325,1.0,False
+"DiariZen minus pyannote, within clips: confusion cost on d_wder",1.1012548731321385,7.539067321959615e-251,1.2816414447331345e-249,True
+ΔR²: decomposing DER adds to DER,0.2567012871506458,0.0004997501249375312,0.005997001499250375,True
+ΔR²: conversation shape adds to the components,0.12304582943470654,0.0004997501249375312,0.005997001499250375,True
+ΔR²: uncertainty adds to the system's own output,0.07637613066920401,0.001,0.008,True
+ΔR²: what the reference is still worth,0.27127548017548,0.0004997501249375312,0.005997001499250375,True
+ΔR²: reference-free model vs DER alone,0.10847163640987234,0.053,0.34445179873954623,False

@@ -42,9 +42,10 @@ P("Massively multilingual corpora [24], [23] and large weakly-supervised models 
   "English content words embedded in native-script matrix clauses, which stresses "
   "tokenisation, language identification and lexicon coverage simultaneously. Indic "
   "DiarBench addresses this at the annotation level by accepting both native-script and "
-  "Romanised references during scoring [1]; we note in §3.6 that only one transcript field "
-  "was actually released, which constrains what a downstream study can do with that "
-  "provision.")
+  "Romanised references during scoring [1]; we show in §3.6 that both formats are in fact "
+  "present in the single released transcript field, merged as parenthetical glosses, and in "
+  "§6.8 that scoring the merged field as written costs every system a fixed penalty on "
+  "12.29% of reference tokens.")
 
 H("2.3 Speaker-Attributed ASR", 2)
 P("Two architectural families address speaker-attributed transcription. Cascaded systems "
@@ -282,15 +283,23 @@ P("The audit found a second, independent code-mixing signal and then established
   "subset where both exist. The normalisation routine resolves each bracketed span by "
   "fuzzy-matching its content against a canonical tag vocabulary: recognised tags are "
   "deleted, unrecognised spans are unwrapped and their content retained as reference words.")
-P("One provision described in the dataset paper is not available in the release. The "
-  "annotation protocol specifies two transcript formats per session — a native-script form "
-  "and a Romanised form — with both accepted during WER computation so that models are not "
-  "penalised for output convention. The published schema has exactly one transcript field; "
-  "we verified this across Kashmiri, Hindi, Bengali, Tamil and Santali. Any analysis "
-  "contrasting native-script and Romanised references is therefore not executable on the "
-  "released data, and any WER we report is subject to a convention penalty we cannot "
-  "remove. This biases our WER-family numbers upward, concentrated on exactly the "
-  "code-mixed utterances the study is interested in.")
+P("The annotation protocol specifies two transcript formats per session — a native-script "
+  "form and a Romanised form — with both accepted during WER computation so that models are "
+  "not penalised for output convention. The published schema has exactly one transcript "
+  "field, which invites the conclusion that only one format was released. It is not the "
+  "right conclusion: the field carries both, merged, as a parenthetical gloss in which the "
+  "native-script word is immediately followed by its English original — टाइम(time), "
+  "ஃபர்ஸ்ட்(First). Removing the parenthetical recovers the native-script format; keeping "
+  "only its contents recovers the Romanised one.")
+P("This matters for scoring, because a parenthesis is not a bracket. Our normaliser, and "
+  "evidently the reference implementation behind the published table, treats the "
+  "parentheses as ordinary punctuation and drops them, leaving the gloss as a second "
+  "reference token that no recognizer ever emits. Across the corpus these glosses are "
+  "12.29% of all reference tokens, and they are scored wrong exactly 100.00% of the time in "
+  "all 22 languages — an exactness that is itself the diagnostic, since no acoustic error "
+  "rate is ever exactly one. Kashmiri, whose transcripts use no glosses, is unaffected and "
+  "serves as the control. Section 9 quantifies the consequence and explains why the raw "
+  "field remains the primary scoring target here.")
 
 H("3.7 Systems Under Analysis", 2)
 P("This is a diagnostic study, so the system under analysis is a fixed instrument, not a "
@@ -320,7 +329,7 @@ LEAD("Robustness system.",
      "to establish that the qualitative propagation conclusions survive a change of "
      "recognizer. It is never pooled into headline numbers. Its usable coverage is far "
      "narrower than planned — two languages, not the thirteen initially scoped — for "
-     "reasons documented in §6.8.")
+     "reasons documented in §6.9.")
 LEAD("External validation.",
      "Rather than build a joint diarization+ASR system for gate calibration, we scored the "
      "output of a system that already appears in the published table. Sarvam's commercial "

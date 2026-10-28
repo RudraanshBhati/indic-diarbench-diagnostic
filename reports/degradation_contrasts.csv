@@ -1,0 +1,33 @@
+target,a,b,claim,delta_r2,lo,hi,excludes_zero
+d_cpwer,components,der_only,decomposing DER adds to DER,0.2567012871506458,0.17626870316154652,0.3683314193339392,True
+d_cpwer,diar_error,components,speaker-count error adds to the components,0.00530636390530792,-0.001940060089198658,0.013188418224654785,False
+d_cpwer,full_reference,diar_error,conversation shape adds to the errors,0.11773946552939862,0.08357290467196472,0.15608662896853961,True
+d_cpwer,hyp_only,der_only,reference-free features vs DER itself,0.03209550574066833,-0.08736553777149605,0.16626871808520882,False
+d_cpwer,full_reference,hyp_only,what the reference is worth,0.347651610844684,0.2742885916593311,0.42918875759046665,True
+d_cpwer,hyp_uncertainty,hyp_only,uncertainty adds to the system's own output,0.07637613066920401,0.038777207303926566,0.11712012524660714,True
+d_cpwer,hyp_uncertainty,der_only,reference-free with uncertainty vs DER itself,0.10847163640987234,-0.0006615517857356489,0.23692096497879134,False
+d_cpwer,full_reference,hyp_uncertainty,what the reference is still worth,0.27127548017548,0.2120020374209236,0.33783890905733893,True
+d_wder,components,der_only,decomposing DER adds to DER,0.1955561320937056,0.1288595674535327,0.2781561898675797,True
+d_wder,diar_error,components,speaker-count error adds to the components,0.009355856411608854,-0.001081508177846309,0.019552892030370937,False
+d_wder,full_reference,diar_error,conversation shape adds to the errors,0.03238160141229507,0.013825290810149044,0.052140808880119544,True
+d_wder,hyp_only,der_only,reference-free features vs DER itself,-0.08117703937908616,-0.18183458393895693,0.04171980846819931,False
+d_wder,full_reference,hyp_only,what the reference is worth,0.3184706292966957,0.2439875868144727,0.39093997131430375,True
+d_wder,hyp_uncertainty,hyp_only,uncertainty adds to the system's own output,0.07511077765888785,0.03646978182956716,0.11296356944226518,True
+d_wder,hyp_uncertainty,der_only,reference-free with uncertainty vs DER itself,-0.006066261720198307,-0.09991817693065518,0.10447485199761648,False
+d_wder,full_reference,hyp_uncertainty,what the reference is still worth,0.24335985163780782,0.17713953726274492,0.30541322646066676,True
+d_wer,components,der_only,decomposing DER adds to DER,0.0664015831770659,0.0031424147606211434,0.120156370122877,True
+d_wer,diar_error,components,speaker-count error adds to the components,0.009291419562038161,-0.005347115464252416,0.025715468857540873,False
+d_wer,full_reference,diar_error,conversation shape adds to the errors,0.10431970060779516,0.045866965290018755,0.1612027241376738,True
+d_wer,hyp_only,der_only,reference-free features vs DER itself,0.20064295346222094,0.11504610013243416,0.2855332385048232,True
+d_wer,full_reference,hyp_only,what the reference is worth,-0.020630250115321713,-0.10967024861348539,0.05491346717594394,False
+d_wer,hyp_uncertainty,hyp_only,uncertainty adds to the system's own output,0.01902820029432284,-0.015117703268848653,0.04970139579331842,False
+d_wer,hyp_uncertainty,der_only,reference-free with uncertainty vs DER itself,0.21967115375654378,0.1535755612344542,0.2828455952536321,True
+d_wer,full_reference,hyp_uncertainty,what the reference is still worth,-0.03965845040964455,-0.10859466092988249,0.022469442015157097,False
+d_cpwer_native,components,der_only,decomposing DER adds to DER,0.25387006490146724,0.18210465557099734,0.3450152180578497,True
+d_cpwer_native,diar_error,components,speaker-count error adds to the components,0.0060528419857217575,0.00034204559018129654,0.01206836062616533,True
+d_cpwer_native,full_reference,diar_error,conversation shape adds to the errors,0.08076341877424187,0.055252740328058755,0.11071641248548691,True
+d_cpwer_native,hyp_only,der_only,reference-free features vs DER itself,0.0038948854990422666,-0.10566069128465609,0.12062895531607029,False
+d_cpwer_native,full_reference,hyp_only,what the reference is worth,0.3367914401623886,0.2648025829268856,0.4143466267478669,True
+d_cpwer_native,hyp_uncertainty,hyp_only,uncertainty adds to the system's own output,0.07814750558582684,0.03981580802869322,0.11875215718624932,True
+d_cpwer_native,hyp_uncertainty,der_only,reference-free with uncertainty vs DER itself,0.0820423910848691,-0.01596087213478892,0.18868942648916187,False
+d_cpwer_native,full_reference,hyp_uncertainty,what the reference is still worth,0.25864393457656176,0.20166940617137666,0.32009085483927263,True

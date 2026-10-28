@@ -135,15 +135,19 @@ P("Speaker-attributed automatic speech recognition in real deployments is a casc
   "propagation by roughly twentyfold over missed speech and false alarm, while the same "
   "model on speaker-agnostic WER inverts that ranking; and that a controlled "
   "oracle-diarization intervention on identical audio and recognizer attributes +8.73 pp "
-  "of WDER but only +0.64 pp of WER, the latter interval including zero. Two further "
+  "of WDER but only +0.64 pp of WER, the latter interval including zero. Three further "
   "results concern measurement itself. Compound failures, in which diarization and "
   "recognition fail on the same segment, account for 41.2% of segments by count but only "
   "15.1% by duration, because failures concentrate on short utterances that "
-  "duration-weighted reporting — the field's standard — systematically discounts. And "
+  "duration-weighted reporting — the field's standard — systematically discounts. "
   "WDER carries a non-constant measurement floor: a hypothesis bit-identical to the "
   "reference scores 5.44 rather than 0, and the residue scales with segment density and "
   "overlap, so any cross-system WDER comparison between differently segmenting systems "
-  "is confounded. Bin edges, thresholds and hypotheses were fixed in version control "
+  "is confounded. And the released reference merges the corpus's two annotation formats "
+  "into a single field as a parenthetical gloss, so 12.29% of reference tokens are charged "
+  "against every system as an unavoidable error — inflating the published WER-family "
+  "figures for this corpus, ours included, while leaving every attribution result intact. "
+  "Bin edges, thresholds and hypotheses were fixed in version control "
   "before the corresponding inference was run.")
 
 P("Index Terms: speaker diarization, speaker-attributed ASR, error propagation, error "
@@ -290,13 +294,20 @@ LEAD("A controlled intervention that converts association into effect (§6.5).",
      "from the primary baseline is the causal contribution of diarization error, and it "
      "shows that diarization costs WDER 8.73 pp while its effect on WER is "
      "indistinguishable from zero.")
-LEAD("Two findings about measurement practice itself (§6.6, §6.7).",
+LEAD("Three findings about measurement practice itself (§6.6–6.8).",
      "First, duration-weighted reporting — used throughout the reference benchmark and "
      "the wider literature — systematically discounts the short utterances where failures "
      "concentrate, making the compound-failure rate appear roughly a third of its "
-     "by-count value. Second, WDER has a non-zero measurement floor that scales with "
+     "by-count value. That duration weighting obscures short-segment errors is known for "
+     "diarization metrics [46]; what is new here is that it governs the downstream "
+     "speaker-attributed failure taxonomy in the same way. Second, WDER has a non-zero "
+     "measurement floor that scales with "
      "segment density and overlap, which confounds cross-system WDER comparison between "
-     "differently segmenting systems.")
+     "differently segmenting systems. Third, the released reference merges the "
+     "corpus's two annotation formats into one field as a parenthetical gloss, so 12.29% "
+     "of reference tokens are scored against every system as an error it cannot avoid; "
+     "this inflates the published WER-family figures for this corpus, ours included, "
+     "without touching any speaker-attribution result.")
 LEAD("A validated corpus audit and parsing gate over all 22 languages (§6.1).",
      "Reference speaker timelines are reconstructed from the released annotation records "
      "— the corpus ships no RTTM — and validated by requiring that our per-language "

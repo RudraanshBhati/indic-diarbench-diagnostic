@@ -1,0 +1,4 @@
+check,value,reading
+best silhouette over k=2..8,0.2988029283413811,under ~0.5 means groups overlap heavily
+k at which mixture BIC stops improving,7.0,a real k shows an elbow; improving to the end of the range does not
+agreement with a second algorithm (ARI),0.2590352055112697,worst case across perturbations; 1.0 = same groups

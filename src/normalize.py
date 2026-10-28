@@ -28,6 +28,33 @@ from constants import SCRIPT_RANGES
 # and doubles as a human-annotated code-switch label (§3.6).
 BRACKET_PATTERN = re.compile(r"[<\[\{]([^<>\[\]\{\}]{0,60})[>\]\}]")
 
+# Round parentheses are a DIFFERENT convention from the brackets above, and were
+# missed for a long time because `BRACKET_PATTERN` does not match them: "(" and
+# ")" fall through to the punctuation pass and are simply dropped, which splits
+# one spoken word into two reference tokens.
+#
+# The convention is a gloss — the native-script transliteration, immediately
+# followed by the English original:
+#
+#     Hindi   उस टाइम(time) के ... राइटिंग्स(writings) ... एनहांस(enhance)
+#     Tamil   ஃபர்ஸ்ட்(First) ... டோன்(Tone)ல ... எஸ்(Yes) மேம்(Ma'am)
+#
+# Measured over the corpus: 97.6% of all Roman-script reference tokens sit inside
+# such parentheses, and 10,951 of 10,956 parenthetical spans contain nothing but
+# Latin/neutral characters. No recognizer emits them — scoring the raw field gave
+# an error rate on those tokens of exactly 100.00% in all 22 languages, which is
+# what exposed this: a genuine acoustic error rate is never exactly 100%.
+#
+# The gloss is the paper's own second transcript format. Their §3.2 describes a
+# native-script and a normalized (English in Roman) transcript, both "accepted
+# during word error rate computation"; `docs/paper_reconciliation.md` recorded
+# that only one shipped. Both shipped, merged into this one field.
+#
+# Removal is with NO replacement, not a space. Tamil infixes the gloss inside a
+# word — டோன்(Tone)ல is one spoken word carrying a case suffix — and substituting
+# a space there would split it in two, trading one artifact for another.
+GLOSS_PATTERN = re.compile(r"\(([^()]{0,80})\)")
+
 CANONICAL_TAGS = {
     "laughter", "laugh", "noise", "unintelligible", "inaudible", "vocalization",
     "stutters", "stutter", "coughing", "cough", "gasps", "gasp", "clears throat",
@@ -85,6 +112,30 @@ def strip_tags(text: str) -> tuple[str, list[str]]:
         return f" {inner} "
 
     return BRACKET_PATTERN.sub(repl, text), found
+
+
+def strip_gloss(text: str) -> str:
+    """Drop parenthetical English glosses, keeping the native-script word.
+
+    ``उस टाइम(time) के`` -> ``उस टाइम के``  and  ``டோன்(Tone)ல`` -> ``டோன்ல``.
+
+    Applied to the **reference only**, and never by default. `normalize` is
+    deliberately left alone: the raw field is what the benchmark paper scored —
+    our Sarvam reproduction matches their published cpWER on two languages only
+    when the glosses are counted — so the raw numbers stay primary and directly
+    comparable, and this supplies the corrected secondary metric beside them.
+
+    See `GLOSS_PATTERN` for why the removal inserts no separator.
+    """
+    if not text:
+        return ""
+    return GLOSS_PATTERN.sub("", text)
+
+
+def gloss_spans(text: str) -> list[str]:
+    """The glosses themselves — i.e. the Romanized transcript variant, recovered."""
+    return [m.group(1).strip() for m in GLOSS_PATTERN.finditer(text)
+            if m.group(1).strip()]
 
 
 def code_switch_spans(text: str) -> list[str]:

@@ -30,6 +30,7 @@ from align import (  # noqa: E402
 )
 from constants import DATA_DIR  # noqa: E402
 from data import iter_clips  # noqa: E402
+from normalize import strip_gloss  # noqa: E402
 from rttm import Segment, segments_from_record  # noqa: E402
 from score import Word  # noqa: E402
 
@@ -41,7 +42,16 @@ CLIP_CONTEXT = ("language", "language_family", "dataset_type", "num_speakers",
                 "speaker_bin", "overlap_ratio", "overlap_bin", "cmi", "cmi_bin")
 
 
-def build(system: str, languages: list[str] | None) -> pd.DataFrame:
+def build(system: str, languages: list[str] | None,
+          strip_gloss_ref: bool = False) -> pd.DataFrame:
+    """Align every reference segment for `system`.
+
+    `strip_gloss_ref` removes the parenthetical English glosses from the
+    reference before classification (§6.8). It is **not** the default: the raw
+    field is what the published benchmark scored, so the primary taxonomy stays
+    comparable. The stripped run exists to state, from measurement rather than
+    extrapolation, how far the E1-E4 shares move when the artifact is removed.
+    """
     root = HYP_DIR / system
     files = sorted(root.glob("*.parquet"))
     if languages:
@@ -56,6 +66,10 @@ def build(system: str, languages: list[str] | None) -> pd.DataFrame:
         hyp_df = pq.read_table(f).to_pandas()
         refs = {r["sample_id"]: segments_from_record(r)
                 for r in iter_clips(lang, with_audio=False)}
+        if strip_gloss_ref:
+            refs = {sid: [Segment(s.speaker, s.start, s.end, strip_gloss(s.text))
+                          for s in segs]
+                    for sid, segs in refs.items()}
 
         n_zero = 0
         for rec in hyp_df.to_dict("records"):
@@ -152,10 +166,17 @@ def main() -> int:
     ap.add_argument("--system", default="baseline")
     ap.add_argument("--languages", nargs="+", metavar="LANG")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--strip-gloss", action="store_true",
+                    help="remove parenthetical English glosses from the reference "
+                         "before classifying (§6.8). Secondary by decision — the "
+                         "raw run stays primary and comparable to the published "
+                         "benchmark. Writes to a _nogloss output by default so it "
+                         "can never overwrite the primary table.")
     args = ap.parse_args()
 
-    print(f"aligning system={args.system}")
-    df = build(args.system, args.languages)
+    print(f"aligning system={args.system}"
+          + ("  [reference glosses stripped]" if args.strip_gloss else ""))
+    df = build(args.system, args.languages, strip_gloss_ref=args.strip_gloss)
 
     meta_path = DATA_DIR / "clip_meta.parquet"
     if meta_path.exists():
@@ -163,7 +184,9 @@ def main() -> int:
         keep = ["sample_id"] + [c for c in CLIP_CONTEXT if c in meta.columns]
         df = df.merge(meta[keep], on="sample_id", how="left")
 
-    out = Path(args.out) if args.out else DATA_DIR / "segment_alignment.parquet"
+    default_name = ("segment_alignment_nogloss.parquet" if args.strip_gloss
+                    else "segment_alignment.parquet")
+    out = Path(args.out) if args.out else DATA_DIR / default_name
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out, index=False)
     print(f"\nwrote {out}  ({len(df):,} rows, {len(df.columns)} cols)")

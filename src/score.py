@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 import jiwer
 
-from normalize import normalize
+from normalize import normalize, strip_gloss
 from rttm import Segment, to_pyannote
 
 # Benchmark paper §4: "DER computed without a forgiveness collar and including
@@ -357,6 +357,12 @@ class ClipScores:
     wer: dict = field(default_factory=dict)
     cpwer: dict = field(default_factory=dict)
     wder: dict = field(default_factory=dict)
+    #: Same metrics against a gloss-stripped reference (§6.8). Secondary by
+    #: decision: the raw field is what the benchmark scored, so the raw numbers
+    #: remain primary and comparable. See `normalize.strip_gloss`.
+    wer_native: dict = field(default_factory=dict)
+    cpwer_native: dict = field(default_factory=dict)
+    wder_native: dict = field(default_factory=dict)
 
     def flat(self) -> dict:
         """One flat row per clip.
@@ -379,6 +385,22 @@ class ClipScores:
         out["n_wrong_spk_words"] = (
             (self.wder.get("n_correct_wrong_spk") or 0)
             + (self.wder.get("n_sub_wrong_spk") or 0)
+        )
+
+        # Gloss-stripped reference (§9). Suffixed rather than replacing anything,
+        # so no existing column changes meaning and pooled aggregates can be
+        # recomputed either way from the same parquet.
+        for src, keys in (
+            (self.wer_native, ("wer", "n_sub", "n_del", "n_ins", "n_ref_words",
+                               "cer", "n_char_err", "n_ref_chars")),
+            (self.cpwer_native, ("cpwer", "cp_errors", "cp_length")),
+            (self.wder_native, ("wder", "n_scored")),
+        ):
+            for key in keys:
+                out[f"{key}_native"] = src.get(key)
+        out["n_wrong_spk_words_native"] = (
+            (self.wder_native.get("n_correct_wrong_spk") or 0)
+            + (self.wder_native.get("n_sub_wrong_spk") or 0)
         )
         return out
 
@@ -407,13 +429,29 @@ def score_clip(
     hyp_text = " ".join(s.text for s in sorted(hyp, key=lambda x: x.start))
 
     cp = cp_wer(ref, hyp)
+
+    # Corrected variant: the reference with parenthetical glosses removed (§6.8).
+    # DER is not recomputed because it uses no text at all. WDER *is* recomputed
+    # rather than assumed unchanged: a gloss token is always a deletion and so
+    # cannot be scored directly, but removing it can still shift the surrounding
+    # word alignment, and the paper states the size of that shift.
+    ref_native = [Segment(s.speaker, s.start, s.end, strip_gloss(s.text))
+                  for s in ref]
+    ref_text_native = " ".join(s.text for s in sorted(ref_native,
+                                                      key=lambda x: x.start))
+    cp_native = cp_wer(ref_native, hyp)
+    hyp_w = hyp_words if hyp_words is not None else words_from_segments(hyp)
+
     return ClipScores(
         der=der,
         wer=word_error_rate(ref_text, hyp_text),
         cpwer=cp,
         wder=word_diarization_error_rate(
-            words_from_segments(ref),
-            hyp_words if hyp_words is not None else words_from_segments(hyp),
-            cp["assignment"],
+            words_from_segments(ref), hyp_w, cp["assignment"],
+        ),
+        wer_native=word_error_rate(ref_text_native, hyp_text),
+        cpwer_native=cp_native,
+        wder_native=word_diarization_error_rate(
+            words_from_segments(ref_native), hyp_w, cp_native["assignment"],
         ),
     )

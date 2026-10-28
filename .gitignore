@@ -39,3 +39,19 @@ data/audio_cache/
 data/hyp/
 data/exports/
 data/sarvam_work/
+
+# modelling env for the failure-regime study (shap, xgboost) — kept out of .venv
+.venv-ml/
+
+# diarizer uncertainty arrays — regenerate with scripts/extract_diar_uncertainty.py
+data/diar_uncertainty/
+
+# second diarizer (DiariZen) — own interpreter and vendored source, see src/diarizen_system.py
+.venv-diarizen/
+third_party/
+
+.venv-dicow/
+logs/
+
+# DiariZen turns, regenerate with scripts/run_diarizen.py
+data/diar/

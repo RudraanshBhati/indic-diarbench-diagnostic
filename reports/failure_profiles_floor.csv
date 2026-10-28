@@ -1,0 +1,3 @@
+target,knot,lo,hi,floor_used,floor_inside_interval
+d_cpwer,0.045,0.03,0.08,0.04,True
+d_wder,0.04,0.02,0.05,0.04,True
